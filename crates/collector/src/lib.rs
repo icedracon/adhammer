@@ -400,8 +400,8 @@ pub fn require_bind_integrity(cfg: &LdapConfig) -> Result<()> {
     anyhow::bail!(
         "refusing to send an authenticated LDAP simple_bind over plaintext {url:?}: \
          switch to `ldaps://` (default port 636), pass `--gssapi` for SASL-sealed LDAP \
-         over 389, or set `allow_plaintext_bind = true` on the LdapConfig if this is a \
-         lab DC without an LDAPS certificate.",
+         over 389, or pass `--allow-plaintext-ldap` if this is a lab DC without an \
+         LDAPS certificate.",
         url = cfg.url
     );
 }

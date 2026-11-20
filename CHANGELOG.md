@@ -3,6 +3,28 @@
 All notable changes to ADhammer are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); this project uses SemVer.
 
+## [1.6.2] — 2026-11-20 — Interactive wizard UX fixes
+
+Patch release — bugfix only, no API changes.
+
+### Fixed
+
+- **Wizard Input prompts concatenated typed input onto the default** (live-fire
+  finding, 2026-11-20): dialoguer `Input::with_initial_text` pre-fills the
+  input buffer, so a fresh operator who typed `Administrator` at the user
+  prompt ended up with `administratorAdministrator` (default `administrator`
+  + typed `Administrator`); same on the domain prompt (`corp.local` +
+  `lab.example` → `corp.locallab.example`). Ctrl+U didn't clear it. All
+  37 call sites in `cli/src/interactive.rs` migrated to
+  `Input::default(...)` which shows the default in `[parens]` and lets
+  typing replace it as operators expect.
+- **Plaintext-LDAP refusal referenced the API field, not the CLI flag.** The
+  "Caused by:" surfaced from `crates/collector/src/lib.rs` named
+  `allow_plaintext_bind = true` on the `LdapConfig` struct — operator-noise
+  that reads like a code snippet. Replaced with `--allow-plaintext-ldap`,
+  matching the outer `fix:` hint. The `cli/src/diag.rs` classifier regression
+  test input synced to the new wording.
+
 ## [1.6.1] — 2026-11-19 — LDAP channel binding, NTLM bind, CBT=2 survival
 
 Why this release matters: adhammer 1.6.0 could not bind against Active

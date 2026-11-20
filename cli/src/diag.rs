@@ -518,8 +518,8 @@ mod tests {
         let h = fix_hint(
             "refusing to send an authenticated LDAP simple_bind over plaintext \
              \"ldap://armbusinessbank.local:389\": switch to `ldaps://`, pass `--gssapi`, \
-             or set `allow_plaintext_bind = true` on the LdapConfig if this is a lab DC \
-             without an LDAPS certificate.",
+             or pass `--allow-plaintext-ldap` if this is a lab DC without an LDAPS \
+             certificate.",
         )
         .unwrap();
         assert!(h.contains("integrity-checked bind"), "got: {h}");

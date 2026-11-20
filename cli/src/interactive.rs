@@ -451,7 +451,7 @@ async fn recon_wizard() -> Result<()> {
 
     let domain: String = Input::new()
         .with_prompt("Target AD domain (DNS, e.g. corp.local)")
-        .with_initial_text("corp.local")
+        .default("corp.local".to_string())
         .interact_text()
         .context("domain prompt")?;
     let target: String = Input::new()
@@ -561,7 +561,7 @@ async fn ptc_wizard() -> Result<()> {
 
     let user: String = Input::new()
         .with_prompt("Principal to authenticate as (SAM, no realm)")
-        .with_initial_text("Administrator")
+        .default("Administrator".to_string())
         .interact_text()
         .context("user prompt")?;
     let realm: String = Input::new()
@@ -574,7 +574,7 @@ async fn ptc_wizard() -> Result<()> {
         .context("kdc prompt")?;
     let out: String = Input::new()
         .with_prompt("Output ccache path")
-        .with_initial_text(format!("{}.ccache", user.trim()))
+        .default(format!("{}.ccache", user.trim()))
         .interact_text()
         .context("out prompt")?;
 
@@ -658,7 +658,7 @@ fn setup_wizard() -> Result<Session> {
     // 1. user  2. password | NT hash  3. domain  4. domain-controller IP  5. TLS.
     let username: String = Input::new()
         .with_prompt("User (test account / bind identity)")
-        .with_initial_text("administrator")
+        .default("administrator".to_string())
         .interact_text()
         .context("username prompt")?;
     // Accept the common `DOMAIN/user` typo: AD principals are `DOMAIN\user` (NETBIOS) or
@@ -699,7 +699,7 @@ fn setup_wizard() -> Result<Session> {
 
     let domain: String = Input::new()
         .with_prompt("Domain (DNS, e.g. corp.local)")
-        .with_initial_text("corp.local")
+        .default("corp.local".to_string())
         .interact_text()
         .context("domain prompt")?;
 
@@ -854,7 +854,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Spray => {
             let users: String = Input::new()
                 .with_prompt("Users (@file or comma-separated)")
-                .with_initial_text("@users.txt")
+                .default("@users.txt".to_string())
                 .interact_text()?;
             let password = adhammer_core::SecretString::new(
                 Password::new()
@@ -887,7 +887,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::EnumLsa => {
             let name: String = Input::new()
                 .with_prompt("Account name to resolve")
-                .with_initial_text("Administrator")
+                .default("Administrator".to_string())
                 .interact_text()?;
             lsa(LsaArgs {
                 auth: crate::shared_args::SmbAuth {
@@ -913,7 +913,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
                     .unwrap_or_else(|_| "10.0.0.0/24".to_string());
             let targets: String = Input::new()
                 .with_prompt("Targets (CIDR, comma-list, or @file)")
-                .with_initial_text(&default_targets)
+                .default(default_targets.clone())
                 .interact_text()?;
             let deep = Confirm::new()
                 .with_prompt(
@@ -924,7 +924,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
             let zone = if deep {
                 let z: String = Input::new()
                     .with_prompt("DNS zone for AXFR (blank to skip)")
-                    .with_initial_text(&s.domain)
+                    .default(s.domain.clone())
                     .allow_empty(true)
                     .interact_text()?;
                 (!z.trim().is_empty()).then(|| z.trim().to_string())
@@ -1163,7 +1163,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
             );
             let impersonate: String = Input::new()
                 .with_prompt("User to impersonate")
-                .with_initial_text("Administrator")
+                .default("Administrator".to_string())
                 .interact_text()?;
             let target_spn: String = Input::new()
                 .with_prompt("Target service SPN (e.g. cifs/dc.corp.local)")
@@ -1217,7 +1217,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Capture => {
             let listen: String = Input::new()
                 .with_prompt("Listen address")
-                .with_initial_text("0.0.0.0:445")
+                .default("0.0.0.0:445".to_string())
                 .interact_text()?;
             smb2_client::server::capture(&listen)
                 .await
@@ -1233,7 +1233,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Relay => {
             let listen: String = Input::new()
                 .with_prompt("SMB listen address")
-                .with_initial_text("0.0.0.0:445")
+                .default("0.0.0.0:445".to_string())
                 .interact_text()?;
             let target_object: String = Input::new()
                 .with_prompt("Target object (sAMAccountName for shadow cred)")
@@ -1255,7 +1255,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Exec => {
             let command: String = Input::new()
                 .with_prompt("Command to run as LocalSystem")
-                .with_initial_text("whoami")
+                .default("whoami".to_string())
                 .interact_text()?;
             exec_cmd(ExecArgs {
                 auth: crate::shared_args::SmbAuth {
@@ -1272,7 +1272,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Wmiexec => {
             let command: String = Input::new()
                 .with_prompt("Command to run over WMI (Win32_Process.Create)")
-                .with_initial_text("whoami")
+                .default("whoami".to_string())
                 .interact_text()?;
             wmiexec_cmd(ExecArgs {
                 auth: crate::shared_args::SmbAuth {
@@ -1289,11 +1289,11 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Winrm => {
             let host: String = Input::new()
                 .with_prompt("WinRM target host/IP")
-                .with_initial_text(&s.dc)
+                .default(s.dc.clone())
                 .interact_text()?;
             let command: String = Input::new()
                 .with_prompt("Command to run (via cmd.exe /c)")
-                .with_initial_text("whoami")
+                .default("whoami".to_string())
                 .interact_text()?;
             winrm_exec(WinrmArgs {
                 auth: crate::shared_args::SmbAuth {
@@ -1355,11 +1355,11 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
                 .interact_text()?;
             let template: String = Input::new()
                 .with_prompt("Template")
-                .with_initial_text("User")
+                .default("User".to_string())
                 .interact_text()?;
             let upn: String = Input::new()
                 .with_prompt("UPN to impersonate via SAN")
-                .with_initial_text(format!("Administrator@{}", s.domain))
+                .default(format!("Administrator@{}", s.domain))
                 .interact_text()?;
             let pkinit = prompt_confirm("Chain enroll → cert → PKINIT (TGT)?", false)?;
             esc1(Esc1Args {
@@ -1387,7 +1387,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Asktgt => {
             let out: String = Input::new()
                 .with_prompt("ccache output path")
-                .with_initial_text(format!("{}.ccache", s.username))
+                .default(format!("{}.ccache", s.username))
                 .interact_text()?;
             // Password auth → AES256; hash-only session → overpass-the-hash (RC4).
             let (password, nt_hash) = if s.password.expose().is_empty() {
@@ -1411,7 +1411,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
             let (user, rid) = prompt_impersonation()?;
             let verify_spn: String = Input::new()
                 .with_prompt("Verify against SPN (empty = skip KDC check)")
-                .with_initial_text(format!("cifs/{}", s.dc))
+                .default(format!("cifs/{}", s.dc))
                 .allow_empty(true)
                 .interact_text()?;
             let out: String = Input::new()
@@ -1442,7 +1442,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
                 fetch_key_and_sid(s, &account, "service account AES256 key (64 hex)").await?;
             let spn: String = Input::new()
                 .with_prompt("Target SPN (e.g. cifs/dc.corp.local)")
-                .with_initial_text(format!("cifs/{}", s.dc))
+                .default(format!("cifs/{}", s.dc))
                 .interact_text()?;
             let (user, rid) = prompt_impersonation()?;
             let out: String = Input::new()
@@ -1486,11 +1486,11 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
             let (user, rid) = prompt_impersonation()?;
             let spn: String = Input::new()
                 .with_prompt("Target SPN")
-                .with_initial_text(format!("cifs/{}", s.dc))
+                .default(format!("cifs/{}", s.dc))
                 .interact_text()?;
             let command: String = Input::new()
                 .with_prompt("Command to run (empty = just prove access)")
-                .with_initial_text("whoami")
+                .default("whoami".to_string())
                 .allow_empty(true)
                 .interact_text()?;
             pth(PthArgs {
@@ -1512,7 +1512,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::EnumSessions => {
             let host: String = Input::new()
                 .with_prompt("Host to enumerate sessions on")
-                .with_initial_text(&s.dc)
+                .default(s.dc.clone())
                 .interact_text()?;
             sessions(SessionsArgs {
                 auth: crate::shared_args::SmbAuth {
@@ -1574,7 +1574,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Esc4 => {
             let template: String = Input::new()
                 .with_prompt("Certificate template to weaponize (cn, e.g. User)")
-                .with_initial_text("User")
+                .default("User".to_string())
                 .interact_text()?;
             esc4(Esc4Args {
                 url: s.ldap_url(),
@@ -1635,7 +1635,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
                 adhammer_core::SecretString::new(prompt_password(&format!("Password for {account}"))?);
             let impersonate: String = Input::new()
                 .with_prompt("Identity to impersonate (e.g. Administrator)")
-                .with_initial_text("Administrator")
+                .default("Administrator".to_string())
                 .interact_text()?;
             let target_spn: String = Input::new()
                 .with_prompt("Target SPN (e.g. cifs/dc.corp.local)")
@@ -1661,11 +1661,11 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
         Action::Mssql => {
             let host: String = Input::new()
                 .with_prompt("MSSQL host/IP")
-                .with_initial_text(&s.dc)
+                .default(s.dc.clone())
                 .interact_text()?;
             let port: u16 = Input::new()
                 .with_prompt("MSSQL port (SQL Browser resolution not implemented)")
-                .with_initial_text("1433")
+                .default("1433".to_string())
                 .interact_text()?;
             let database: String = Input::new()
                 .with_prompt("Initial database (blank = login default)")
@@ -1681,7 +1681,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
             ui::note("    SELECT name FROM master..sysdatabases    — list databases");
             let query: String = Input::new()
                 .with_prompt("SQL query (single statement)")
-                .with_initial_text("EXEC xp_cmdshell 'whoami'")
+                .default("EXEC xp_cmdshell 'whoami'".to_string())
                 .interact_text()?;
             let execute_as: Vec<String> = execute_as_raw
                 .split(',')
@@ -1739,15 +1739,15 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
             };
             let user: String = Input::new()
                 .with_prompt("Principal to authenticate as (SAM)")
-                .with_initial_text(&s.username)
+                .default(s.username.clone())
                 .interact_text()?;
             let realm: String = Input::new()
                 .with_prompt("Kerberos realm (upper-cased)")
-                .with_initial_text(s.domain.to_uppercase())
+                .default(s.domain.to_uppercase())
                 .interact_text()?;
             let kdc: String = Input::new()
                 .with_prompt("KDC host or IP")
-                .with_initial_text(&s.dc)
+                .default(s.dc.clone())
                 .interact_text()?;
             crate::attacks::kerb::pkinit(crate::attacks::kerb::PkinitArgs {
                 key: key_input,
@@ -1772,15 +1772,15 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
                 .interact_text()?;
             let user: String = Input::new()
                 .with_prompt("Principal (SAM)")
-                .with_initial_text(&s.username)
+                .default(s.username.clone())
                 .interact_text()?;
             let realm: String = Input::new()
                 .with_prompt("Kerberos realm")
-                .with_initial_text(s.domain.to_uppercase())
+                .default(s.domain.to_uppercase())
                 .interact_text()?;
             let kdc: String = Input::new()
                 .with_prompt("KDC host or IP")
-                .with_initial_text(&s.dc)
+                .default(s.dc.clone())
                 .interact_text()?;
             crate::attacks::unpac::unpac(crate::attacks::unpac::UnpacArgs {
                 kdc: kdc.trim().to_string(),
@@ -2348,11 +2348,11 @@ fn prompt_sid() -> Result<String> {
 fn prompt_impersonation() -> Result<(String, u32)> {
     let user: String = Input::new()
         .with_prompt("Impersonate user")
-        .with_initial_text("Administrator")
+        .default("Administrator".to_string())
         .interact_text()?;
     let rid: u32 = Input::new()
         .with_prompt("RID")
-        .with_initial_text("500")
+        .default(500u32)
         .interact_text()?;
     Ok((user, rid))
 }
