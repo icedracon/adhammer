@@ -24,7 +24,7 @@ fn rrp_wire(key: &str, value: &str, result_summary: &str) -> Vec<adhammer_core::
 }
 
 /// Run every registry-only ESC probe over an already-connected `RegistryClient` and return
-/// findings for ESC6/7/10/11/16.
+/// findings for ESC6/7/10/11/12/16.
 pub async fn probe_esc_registry(
     reg: &mut dcerpc::rrp::RegistryClient<'_>,
     ca_name: &str,
@@ -86,6 +86,17 @@ pub async fn probe_esc_registry(
         let wire = rrp_wire(&ca, "Security", &format!("BINARY SD ({n} bytes)"));
         for h in esc7(&v.data) {
             hits.push((h, wire.clone()));
+        }
+    }
+
+    // ESC12 — the CA's key-storage provider lives at `<CA>\CSP\Provider`. A YubiHSM2 KSP means the
+    // signing key is HSM-held: a shell on the CA host can abuse it to forge certs (surface finding).
+    let csp_key = format!("{ca}\\CSP");
+    if let Ok(v) = reg.read_value(&csp_key, "Provider").await {
+        let provider = v.as_string();
+        let wire = rrp_wire(&csp_key, "Provider", &format!("REG_SZ \"{provider}\""));
+        if let Some(h) = esc12(&provider) {
+            hits.push((h, wire));
         }
     }
 

@@ -49,6 +49,7 @@ kerbcore = { workspace = true }
 serde = { workspace = true }
 rand = "0.8"
 rsa = "0.9"
+base64 = { workspace = true }
 sha1 = "0.11"
 sha2 = { version = "0.10", features = ["oid"] }
 picky-asn1-x509 = { version = "0.14", features = ["pkcs7"] }

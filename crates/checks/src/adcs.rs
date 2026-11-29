@@ -24,6 +24,9 @@ const EKU_SMARTCARD_LOGON: &str = "1.3.6.1.4.1.311.20.2.2";
 const EKU_PKINIT_CLIENT: &str = "1.3.6.1.5.5.2.3.4";
 const EKU_ANY_PURPOSE: &str = "2.5.29.37.0";
 const EKU_ENROLLMENT_AGENT: &str = "1.3.6.1.4.1.311.20.2.1";
+// Server Authentication EKU — the distinguishing marker of ESC17 (TLS-server impersonation,
+// e.g. WSUS) as opposed to the client-auth PKINIT classes (ESC1/2/9).
+const EKU_SERVER_AUTH: &str = "1.3.6.1.5.5.7.3.1";
 
 // msPKI-Certificate-Name-Flag
 const CT_ENROLLEE_SUPPLIES_SUBJECT: i64 = 0x0000_0001;
@@ -79,6 +82,15 @@ impl Template {
     fn any_purpose(&self) -> bool {
         self.ekus.is_empty() || self.ekus.iter().any(|e| e == EKU_ANY_PURPOSE)
     }
+    /// EKU that lets the resulting cert authenticate as a TLS **server** (ESC17): Server
+    /// Authentication, Any-Purpose, or no EKU at all (which implies any purpose).
+    fn server_auth_eku(&self) -> bool {
+        self.ekus.is_empty()
+            || self
+                .ekus
+                .iter()
+                .any(|e| e == EKU_SERVER_AUTH || e == EKU_ANY_PURPOSE)
+    }
     fn enrollment_agent(&self) -> bool {
         self.ekus.iter().any(|e| e == EKU_ENROLLMENT_AGENT)
     }
@@ -115,6 +127,7 @@ impl Check for VulnerableCertTemplates {
         let mut esc13 = Vec::new();
         let mut esc14 = Vec::new();
         let mut esc15 = Vec::new();
+        let mut esc17 = Vec::new();
 
         for o in snap.iter_class("pKICertificateTemplate") {
             let t = Template::from(o);
@@ -226,6 +239,24 @@ impl Check for VulnerableCertTemplates {
                     ),
                 ));
             }
+            // ESC17 (Neff/Knüfer) — enrollee-supplies-subject on a *Server-Authentication* template:
+            // the requester supplies a dNSName SAN, so a low-priv user obtains a cert that
+            // authenticates as any TLS host (e.g. wsus.corp.local) for server impersonation. Distinct
+            // from ESC1 (client-auth → PKINIT): the server-auth EKU drives a TLS-relay chain, not a TGT.
+            if t.supplies_subject() && t.server_auth_eku() && !approved {
+                esc17.push((
+                    t.name.clone(),
+                    Evidence::new(
+                        format!("LDAP {}", o.dn),
+                        format!(
+                            "msPKI-Certificate-Name-Flag=0x{:X} (ENROLLEE_SUPPLIES_SUBJECT); \
+                             pKIExtendedKeyUsage=[{ekus}] (Server-Auth / Any-Purpose / no-EKU); \
+                             msPKI-Enrollment-Flag=0x{:X}/RA-Signature={} (no approval); enroll: {enroll_why}",
+                            t.name_flag, t.enroll_flag, t.ra_signature
+                        ),
+                    ),
+                ));
+            }
         }
 
         // ESC5: a broad principal holds Write/Owner/DACL control over a CA object itself
@@ -310,6 +341,10 @@ impl Check for VulnerableCertTemplates {
             "The template carries an issuance policy OID that may be group-linked, granting the certificate holder the linked group's rights.",
             Some("Attacker enrolls the template, holds a cert whose issuance-policy OID grants membership in the linked (privileged) group at PKINIT time, obtaining a TGT that carries that group's rights."),
             "Audit msPKI-Certificate-Policy OID-to-group links; restrict enrollment.");
+        push(&mut out, "A-Esc17", "ESC17: enrollee-supplies-subject Server-Authentication template enrollable by low-priv", Severity::High, esc17,
+            "The template lets the requester supply the subject/SAN and issues a Server-Authentication (or Any-Purpose) cert without approval — any low-priv user can request a cert for an arbitrary server DNS name and impersonate that TLS service.",
+            Some("Attacker enrolls a cert with dNSName SAN = wsus.corp.local (or any TLS service), then stands up or relays that service with the trusted cert — e.g. serving a malicious WSUS update or relaying WSUS client NTLM to LDAP for client takeover. No password crack and no PKINIT required; impact depends on which TLS service can be impersonated."),
+            "Set the subject to 'Build from this Active Directory information', require manager approval or authorized signatures, and restrict enrollment to a trusted group (not Domain Users / Authenticated Users / Domain Computers).");
         out
     }
 }
@@ -597,6 +632,43 @@ mod tests {
             findings.iter().any(|f| f.id == "A-Esc1"),
             "expected ESC1 to still fire on an unparseable name_flag, got {:?}",
             findings.iter().map(|f| &f.id).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn detects_esc17_server_auth_not_esc1() {
+        // Enrollee-supplies-subject template whose ONLY EKU is Server Authentication: fires ESC17
+        // (TLS impersonation) but not ESC1 (server-auth is not a client/PKINIT EKU).
+        let mut t = esc1_template();
+        t.attrs
+            .insert("pKIExtendedKeyUsage".into(), vec![EKU_SERVER_AUTH.into()]);
+        let snap = Snapshot::new(DomainInfo::default(), vec![t]);
+        let graph = ControlGraph::build(&snap);
+        let findings = VulnerableCertTemplates.run(&snap, &graph);
+        assert!(
+            findings.iter().any(|f| f.id == "A-Esc17"),
+            "expected ESC17 for an enrollable server-auth supplies-subject template, got {:?}",
+            findings.iter().map(|f| &f.id).collect::<Vec<_>>()
+        );
+        assert!(
+            !findings.iter().any(|f| f.id == "A-Esc1"),
+            "server-auth-only template must not fire ESC1 (client-auth path)"
+        );
+    }
+
+    #[test]
+    fn esc17_suppressed_by_manager_approval() {
+        let mut t = esc1_template();
+        t.attrs
+            .insert("pKIExtendedKeyUsage".into(), vec![EKU_SERVER_AUTH.into()]);
+        t.attrs
+            .insert("msPKI-Enrollment-Flag".into(), vec!["2".into()]); // PEND_ALL_REQUESTS
+        let snap = Snapshot::new(DomainInfo::default(), vec![t]);
+        let graph = ControlGraph::build(&snap);
+        let findings = VulnerableCertTemplates.run(&snap, &graph);
+        assert!(
+            !findings.iter().any(|f| f.id == "A-Esc17"),
+            "manager approval should suppress ESC17"
         );
     }
 
