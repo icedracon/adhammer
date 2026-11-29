@@ -131,7 +131,7 @@ const CATEGORIES: &[(&str, &[(&str, Action)])] = &[
                 Action::AdcsEnum,
             ),
             (
-                "ESC (registry) — ESC6/7/10/11/16 over MS-RRP",
+                "ESC (registry) — ESC6/7/10/11/12/16 over MS-RRP",
                 Action::EnumEsc,
             ),
             (
