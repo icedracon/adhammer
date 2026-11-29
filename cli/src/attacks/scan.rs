@@ -140,7 +140,7 @@ pub(crate) async fn esc_registry_probe(
     // LDAP/SMB traffic. (0xC00000AC is NOT STATUS_ILLEGAL_FUNCTION; that is 0xC00000AF.) The
     // standalone `enum esc` verb opens a cold pipe and almost always lands a free instance, so
     // the probe "works in isolation but is skipped mid-scan" — exactly the intermittent
-    // ESC6/7/10/11/16 drop seen in the field. Retry the whole connect a few times with backoff,
+    // ESC6/7/10/11/12/16 drop seen in the field. Retry the whole connect a few times with backoff,
     // re-establishing the SMB session each attempt so a half-open pipe never poisons the retry.
     let mut attempt = 0u32;
     loop {
@@ -351,7 +351,7 @@ async fn scan_impl(a: ScanArgs, checklist: &mut ui::StageChecklist) -> Result<()
         }
     }
 
-    // ESC registry probe: ESC6/7/10/11/16 via MS-RRP over the DC's Remote Registry.
+    // ESC registry probe: ESC6/7/10/11/12/16 via MS-RRP over the DC's Remote Registry.
     // Runs automatically when a CA is discovered in the LDAP snapshot. Best-effort — if the
     // Remote Registry service is stopped the scan still completes with passive findings only.
     //
@@ -359,11 +359,12 @@ async fn scan_impl(a: ScanArgs, checklist: &mut ui::StageChecklist) -> Result<()
     // ..`A-Esc16-registry`. Skip the probe entirely when `--only` is set and doesn't include
     // any of those ids, so the 0-vuln assurance banner isn't blocked by an unrelated probe.
     // `--skip` naming any of the ids also disables the probe.
-    let esc_probe_ids: [&str; 5] = [
+    let esc_probe_ids: [&str; 6] = [
         "A-Esc6-registry",
         "A-Esc7-registry",
         "A-Esc10-registry",
         "A-Esc11-registry",
+        "A-Esc12-registry",
         "A-Esc16-registry",
     ];
     let esc_probe_wanted = if !a.only.is_empty() {
@@ -417,7 +418,7 @@ async fn scan_impl(a: ScanArgs, checklist: &mut ui::StageChecklist) -> Result<()
                     findings.extend(esc_findings);
                     if n > 0 {
                         sp.done(&format!(
-                            "{n} registry-based ESC finding(s) (ESC6/7/10/11/16)"
+                            "{n} registry-based ESC finding(s) (ESC6/7/10/11/12/16)"
                         ));
                     } else {
                         sp.done("no registry-based ESC exposure");
@@ -427,7 +428,7 @@ async fn scan_impl(a: ScanArgs, checklist: &mut ui::StageChecklist) -> Result<()
                     let msg = e.to_string();
                     if msg.contains("0xc00000ac") || msg.contains("winreg") {
                         sp.done_warn(
-                            "Remote Registry unavailable — ESC6/7/10/11/16 skipped (passive checks unaffected)",
+                            "Remote Registry unavailable — ESC6/7/10/11/12/16 skipped (passive checks unaffected)",
                         );
                     } else {
                         sp.done_warn(&format!("ESC registry probe failed: {e:#}"));

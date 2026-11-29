@@ -356,11 +356,11 @@ async fn guided_impl(mut a: GuidedArgs, checklist: &mut ui::StageChecklist) -> R
         ca,
     };
 
-    // ESC registry misconfig probe (ESC6/7/10/11/16 via MS-RRP over SMB) — parity with `scan`, so
+    // ESC registry misconfig probe (ESC6/7/10/11/12/16 via MS-RRP over SMB) — parity with `scan`, so
     // Auto runs EVERY detection, not just the LDAP-passive set. Non-fatal: the CA may be
     // unreachable, and a failed probe must never abort the guided run.
     if let Some(ca) = ctx.ca.clone() {
-        let sp = ui::Spinner::start("probing CA registry for ESC6/7/10/11/16 (MS-RRP)");
+        let sp = ui::Spinner::start("probing CA registry for ESC6/7/10/11/12/16 (MS-RRP)");
         match crate::attacks::scan::esc_registry_probe(
             &ctx.host,
             &ctx.domain,
@@ -376,7 +376,7 @@ async fn guided_impl(mut a: GuidedArgs, checklist: &mut ui::StageChecklist) -> R
                 findings.sort_by_key(|f| std::cmp::Reverse(f.score()));
                 sp.done(&format!("{n} ESC registry finding(s)"));
             }
-            Ok(_) => sp.done("CA registry clean (no ESC6/7/10/11/16)"),
+            Ok(_) => sp.done("CA registry clean (no ESC6/7/10/11/12/16)"),
             Err(e) => sp.done_warn(&format!("ESC registry probe skipped: {e}")),
         }
     }

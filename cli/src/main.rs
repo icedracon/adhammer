@@ -275,7 +275,7 @@ enum EnumCmd {
     Dns(enums::dns::DnsArgs),
     /// Enumerate enterprise CAs and probe each for ESC8 web-enrollment exposure.
     Adcs(enums::dns::DnsArgs),
-    /// Registry-only AD CS ESC checks (ESC6/10/11/16) over MS-RRP — needs Remote Registry.
+    /// Registry-only AD CS ESC checks (ESC6/7/10/11/12/16) over MS-RRP — needs Remote Registry.
     Esc(enums::esc_registry::EscArgs),
     /// DC posture over MS-RRP + pipes: LDAP signing / channel binding + Spooler (relay/coercion enablers).
     Posture(enums::posture::PostureArgs),

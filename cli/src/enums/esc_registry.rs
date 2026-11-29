@@ -1,4 +1,4 @@
-//! Registry-only AD CS ESC checks (ESC6/10/11/16) over MS-RRP subcommand.
+//! Registry-only AD CS ESC checks (ESC6/7/10/11/12/16) over MS-RRP subcommand.
 //!
 //! **Naming note:** this module (`crate::enums::esc_registry`) hosts the
 //! `enum esc` subcommand handler. It shares its base name with the older
@@ -21,7 +21,7 @@ pub(crate) struct EscArgs {
     pub ca: String,
 }
 
-/// Registry-only AD CS ESC checks (ESC6/10/11/16) over MS-RRP: authenticate over SMB, open
+/// Registry-only AD CS ESC checks (ESC6/7/10/11/12/16) over MS-RRP: authenticate over SMB, open
 /// `\winreg`, read the CA/DC registry values, and decide each ESC. Needs the target's Remote
 /// Registry service reachable.
 pub(crate) async fn esc_registry_scan(a: EscArgs) -> Result<()> {
@@ -52,7 +52,7 @@ pub(crate) async fn esc_registry_scan(a: EscArgs) -> Result<()> {
                 "\\winreg unreachable on {} — the Remote Registry service is stopped or \
                  disabled (STATUS_ILLEGAL_FUNCTION 0xC00000AC). Start it on the CA host \
                  (`Set-Service RemoteRegistry -StartupType Automatic; Start-Service RemoteRegistry`) \
-                 then rerun. ESC1/2/3/4/9/13 don't need this — only ESC6/10/11/16 read \
+                 then rerun. ESC1/2/3/4/9/13 don't need this — only ESC6/7/10/11/12/16 read \
                  registry state.",
                 a.auth.host
             )
