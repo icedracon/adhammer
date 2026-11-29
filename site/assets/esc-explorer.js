@@ -91,11 +91,11 @@
       result:'Review A-Esc11 and the underlying read. The handler can treat a missing or unreadable InterfaceFlags value as zero; confirm the actual configuration before accepting the finding.',
       boundary:'End-to-end ICPR relay validation is owed in the ledger. A registry finding is not proof of a successful relay.',
       remedy:'Require packet privacy for RPC enrollment and review legacy client dependencies before changing service policy.'},
-    {id:12, family:'Key protection', title:'The boundary includes the key.', check:'manual', focus:'Hardware-backed key custody',
-      meaning:'ESC12 concerns protection around hardware-backed CA keys. Key custody requires a review beyond directory-template data.',
-      result:'Review the hardware provider, administrative access, operational procedures, and vendor guidance with the PKI owner.',
-      boundary:'Hardware-token / YubiHSM validation remains out of scope for this site’s documented ADhammer coverage. No test command is supplied.',
-      remedy:'Follow the hardware vendor’s key-protection guidance and tightly control administrative access.'},
+    {id:12, family:'Key protection', title:'The boundary includes the key.', check:'registry', focus:'Hardware-backed key custody',
+      meaning:'ESC12 concerns a CA whose signing key is held in a YubiHSM2. It is a shell-on-CA escalation surface, not a directory-template or remote-enrollment flaw.',
+      result:'enum esc reads the CA CSP\\Provider value over MS-RRP and reports A-Esc12 (Medium) when the provider is a YubiHSM KSP. Treat it as a precondition to review with the PKI owner, not proof of compromise.',
+      boundary:'The host-local YubiHSM-auth-key extraction and certificate-forging primitive remain out of scope here: a YubiHSM-backed CA only becomes exploitable after an operator already holds a shell on the CA host.',
+      remedy:'Tightly restrict and monitor interactive/admin logon on the CA, keep the YubiHSM auth key away from low-privileged processes, and keep YubiHSM2 firmware and client software patched.'},
     {id:13, family:'Identity mapping', title:'A policy can carry authorization.', check:'template', focus:'Issuance policy + group link',
       meaning:'ESC13 concerns issuance policies linked to group authorization. A certificate policy needs to be understood together with its directory relationships.',
       result:'Look for A-Esc13-ms-crtd. The template checker reports policy identifiers; verify the actual group link and effective rights separately.',
@@ -115,7 +115,12 @@
       meaning:'ESC16 concerns CA-wide suppression of the certificate security extension. Review it alongside the policies of services that accept issued certificates.',
       result:'Review A-Esc16 and the CA extension configuration. Confirm current strong-mapping behavior and patch state independently.',
       boundary:'A CA setting alone does not establish successful authentication as another identity.',
-      remedy:'Preserve certificate identity-binding protections and align CA configuration with current mapping requirements.'}
+      remedy:'Preserve certificate identity-binding protections and align CA configuration with current mapping requirements.'},
+    {id:17, family:'Templates', title:'A supplied name can be a server.', check:'template', focus:'Enrollee-supplied subject + server auth',
+      meaning:'ESC17 concerns an enrollee-supplies-subject template whose EKU allows Server Authentication (or Any Purpose). The requester supplies a dNSName, so an issued certificate can authenticate as that TLS service rather than a user.',
+      result:'Look for A-Esc17-ms-crtd from the template walk (enrollee-supplies-subject + server-auth EKU, enrollable, no approval). Exploitability also depends on there being a TLS service worth impersonating.',
+      boundary:'A matching template does not by itself prove a reachable, valuable service. The impact (for example WSUS client takeover) depends on which service the certificate can impersonate and how its clients trust the issuer.',
+      remedy:'Set the subject to Build-from-AD, require manager approval or authorized signatures, and restrict enrollment to a trusted group rather than broad principals.'}
   ];
   function mount() {
     var doc = root.document, host = doc.getElementById('esc-explorer');
