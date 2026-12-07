@@ -96,24 +96,28 @@ Use only systems you own or are explicitly authorized to test. Read the
 
 <br />
 
-## What ships in v1.6.0
+## What ships in v1.6.1
 
-Modernizes the tool for **Windows Server 2025 / KB5014754** engagements and
-tightens every operator-visible error path.
+Survives Active Directory domain controllers that **enforce LDAP channel
+binding** (`LdapEnforceChannelBinding=2`).
 
-- **KB5014754 bypass** — `attack esc1 --sid` (auto-resolved from the target
-  UPN over LDAP) emits the `szOID_NTDS_CA_SECURITY_EXT` extension into the
-  issued cert, so PKINIT succeeds against Full-Enforcement KDCs.
-- **Pass-the-hash DCSync** — `attack dcsync --nt-hash @file:...` binds
-  DRSUAPI without a cleartext password.
-- **Workstation preflight** — `doctor --client <host>` reports the SMB / WinRM
-  / RDP surface a workstation-target chain actually needs.
-- **Hard-audited error classifier** — every operator-visible hint now names
-  the actual remedy (TCP-reset ≠ unreachable, AD CS policy denial ≠ TLS,
-  8 KDC-numeric-error codes translated, plaintext-bind guard names
-  `--gssapi` / `--allow-plaintext-ldap`, not `--insecure`).
-- **Report polish** — HTML print stylesheet, `schema_version` on the JSON,
-  build-provenance footer, typed JSON on `dcsync` / `secretsdump` / `samr`.
+- **Channel-binding fallback** — a simple bind that the DC rejects with
+  `LDAP_STRONG_AUTH_REQUIRED` (result 8) is retried automatically as an NTLM
+  SASL bind carrying the TLS channel-binding token. No configuration needed.
+- **Pick the bind yourself** — `adhammer scan --auth-method
+  <simple|ntlm|kerberos|auto>`; `ntlm` skips the simple-bind probe on DCs
+  that log every rejected bind.
+- **More report formats** — `--format xlsx` (Summary / Findings /
+  AttackPaths workbook) and `--format ndjson` (one JSON finding per line).
+- **Ticket persistence** — `attack rbcd` and `attack constrained` write a
+  ccache usable with `KRB5CCNAME`.
+- **Purple mode MVP** — `attack roast|dcsync|esc1 --purple` prints the
+  Windows Event IDs, the ATT&CK technique and the matching rule in
+  [`detections/`](detections/) after a successful run.
+
+v1.6.0 added Windows Server 2025 / KB5014754 support for `attack esc1`,
+pass-the-hash DCSync, `doctor --client` workstation preflight, and a
+hard-audited error classifier.
 
 Full detail: [CHANGELOG.md](CHANGELOG.md).
 
@@ -140,7 +144,7 @@ Full detail: [CHANGELOG.md](CHANGELOG.md).
 |:--|:--|
 | **SIEM / case workflow** | Machine-readable JSON evidence for downstream CI, SIEM, and scoring pipelines — not a built-in vendor connector. |
 | **EDR / DLP** | External controls. Authorized assessments create observable protocol activity; ADhammer ships no evasion or endpoint-agent capability. |
-| **Sigma / YARA** | Not shipped. Detection content belongs in the team's approved detection-engineering workflow. |
+| **Sigma / YARA** | Three Sigma rules ship in [`detections/`](detections/) for the purple-mode verbs; no YARA. Broader detection content belongs in the team's approved detection-engineering workflow. |
 | **Web / APK pentest** | Separate disciplines. ADhammer's web capability targets AD-facing surfaces only. |
 
 <p align="center">
