@@ -96,7 +96,7 @@ Use only systems you own or are explicitly authorized to test. Read the
 
 <br />
 
-## What ships in v1.6.0
+## What ships in v1.6.2
 
 Modernizes the tool for **Windows Server 2025 / KB5014754** engagements and
 tightens every operator-visible error path.
@@ -114,6 +114,21 @@ tightens every operator-visible error path.
   `--gssapi` / `--allow-plaintext-ldap`, not `--insecure`).
 - **Report polish** — HTML print stylesheet, `schema_version` on the JSON,
   build-provenance footer, typed JSON on `dcsync` / `secretsdump` / `samr`.
+
+**Since v1.6.0**
+
+- **1.6.1 — CBT=2 survival.** Binds against DCs with
+  `LdapEnforceChannelBinding=2` by auto-retrying an NTLM bind (channel-binding
+  token attached) after the CBT=2 simple-bind rejection (LDAP result 8) — no
+  operator config in the common case (the `ntlm` feature is default-on), with
+  `--auth-method <simple|ntlm|kerberos|auto>` to pin it. Adds
+  XLSX and NDJSON (`--format ndjson`) report outputs and a `--purple` mode that
+  prints defender-side Event IDs, the MITRE technique, a shipped Sigma-rule
+  reference, and IOC pivots.
+- **1.6.2 — interactive wizard UX.** Typed input now replaces the shown default
+  instead of appending to it (no more `administratorAdministrator`), and the
+  plaintext-LDAP refusal names the `--allow-plaintext-ldap` flag rather than the
+  API field.
 
 Full detail: [CHANGELOG.md](CHANGELOG.md).
 

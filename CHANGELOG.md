@@ -3,7 +3,7 @@
 All notable changes to ADhammer are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); this project uses SemVer.
 
-## [1.6.2] — 2026-11-20 — Interactive wizard UX fixes
+## [1.6.2] — 2026-12-10 — Interactive wizard UX fixes
 
 Patch release — bugfix only, no API changes.
 
