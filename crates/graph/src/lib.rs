@@ -174,6 +174,370 @@ impl From<ControlPrimitive> for EdgeKind {
 mod edge_tests {
     use super::*;
 
+    use adhammer_core::sid::Guid;
+    use adhammer_core::snapshot::DomainInfo;
+    use windows_sddl::AccessMask;
+
+    const TEST_DOMAIN_SID: &str = "S-1-5-21-1-2-3";
+    const TEST_BASE_DN: &str = "DC=contoso,DC=com";
+
+    fn graph_test_sid(rid: u32) -> Sid {
+        Sid::parse(&format!("{TEST_DOMAIN_SID}-{rid}")).unwrap()
+    }
+
+    fn graph_test_object(name: &str, rid: u32) -> AdObject {
+        let mut object = AdObject {
+            dn: format!("CN={name},{TEST_BASE_DN}"),
+            ..AdObject::default()
+        };
+        object
+            .bin
+            .insert("objectSid".into(), vec![graph_test_sid(rid).to_bytes()]);
+        graph_test_attr(&mut object, "sAMAccountName", &[name]);
+        object
+    }
+
+    fn graph_test_attr(object: &mut AdObject, name: &str, values: &[&str]) {
+        object.attrs.insert(
+            name.into(),
+            values.iter().map(|&value| value.to_owned()).collect(),
+        );
+    }
+
+    fn graph_test_snapshot(objects: Vec<AdObject>) -> Snapshot {
+        Snapshot::new(
+            DomainInfo {
+                domain_dn: TEST_BASE_DN.into(),
+                domain_sid: Sid::parse(TEST_DOMAIN_SID),
+                ..DomainInfo::default()
+            },
+            objects,
+        )
+    }
+
+    #[test]
+    fn empty_snapshot_has_empty_graph_views() {
+        let graph = ControlGraph::build(&graph_test_snapshot(vec![]));
+
+        assert_eq!(graph.stats(), (0, 0));
+        assert!(graph.nodes_view().next().is_none());
+        assert!(graph.edges_view().next().is_none());
+        assert!(graph.paths_to_tier0().is_empty());
+        assert!(graph.direct_edges_to_tier0(EdgeKind::MemberOf).is_empty());
+    }
+
+    #[test]
+    fn nodes_view_keeps_the_first_label_for_a_sid_in_insertion_order() {
+        let zeta = graph_test_object("zeta", 1100);
+        let duplicate = graph_test_object("duplicate", 1100);
+        let mut local = graph_test_object("local", 512);
+        local.attrs.remove("sAMAccountName");
+        let local_dn = local.dn.clone();
+        let mut foreign = graph_test_object("foreign", 512);
+        let foreign_sid = Sid::parse("S-1-5-21-4-5-6-512").unwrap();
+        foreign
+            .bin
+            .insert("objectSid".into(), vec![foreign_sid.to_bytes()]);
+
+        let graph =
+            ControlGraph::build(&graph_test_snapshot(vec![zeta, duplicate, local, foreign]));
+        let nodes: Vec<_> = graph
+            .nodes_view()
+            .map(|(sid, name, tier0)| (sid.clone(), name, tier0))
+            .collect();
+
+        assert_eq!(
+            nodes,
+            vec![
+                (graph_test_sid(1100), "zeta", false),
+                (graph_test_sid(512), local_dn.as_str(), true),
+                (foreign_sid, "foreign", false),
+            ],
+        );
+    }
+
+    #[test]
+    fn malformed_snapshot_data_creates_no_spurious_nodes_or_edges() {
+        let mut invalid = graph_test_object("invalid", 1101);
+        invalid.bin.insert("objectSid".into(), vec![vec![1, 1]]);
+        let mut missing = graph_test_object("missing", 1102);
+        missing.bin.remove("objectSid");
+        let mut user = graph_test_object("user", 1100);
+        graph_test_attr(&mut user, "memberOf", &[&invalid.dn, &missing.dn]);
+        graph_test_attr(&mut user, "primaryGroupID", &["4294967296"]);
+        graph_test_attr(&mut user, "msDS-AllowedToDelegateTo", &["", "garbage"]);
+        graph_test_attr(&mut user, "sIDHistory", &["garbage", "S-1-5-21-1-2-3-1700"]);
+        for attribute in [
+            "nTSecurityDescriptor",
+            "msDS-AllowedToActOnBehalfOfOtherIdentity",
+        ] {
+            user.bin.insert(attribute.into(), vec![vec![0xff]]);
+        }
+
+        let graph = ControlGraph::build(&graph_test_snapshot(vec![invalid, missing, user]));
+
+        assert_eq!(graph.stats(), (1, 0));
+        assert_eq!(
+            graph.nodes_view().next().map(|(_, name, _)| name),
+            Some("user")
+        );
+    }
+
+    #[test]
+    fn primary_group_materializes_maximum_rid_and_excludes_self_membership() {
+        let mut user = graph_test_object("user", 1100);
+        graph_test_attr(&mut user, "primaryGroupID", &["4294967295"]);
+        let mut group = graph_test_object("group", 513);
+        graph_test_attr(&mut group, "primaryGroupID", &["513"]);
+
+        let snapshot = graph_test_snapshot(vec![user, group]);
+        let graph = ControlGraph::build(&snapshot);
+        let edges: Vec<_> = graph
+            .edges_view()
+            .map(|(from, to, kind)| (from.clone(), to.clone(), kind))
+            .collect();
+
+        assert_eq!(
+            edges,
+            vec![(graph_test_sid(1100), graph_test_sid(u32::MAX), "MemberOf")]
+        );
+        assert_eq!(
+            graph
+                .nodes_view()
+                .last()
+                .map(|(_, name, tier0)| (name, tier0)),
+            Some(("S-1-5-21-1-2-3-4294967295", false))
+        );
+
+        let mut without_domain_sid = snapshot;
+        without_domain_sid.domain.domain_sid = None;
+        assert_eq!(ControlGraph::build(&without_domain_sid).stats(), (2, 0));
+    }
+
+    #[test]
+    fn direct_edges_filter_sort_and_deduplicate_parallel_memberships() {
+        let parent = graph_test_object("parent", 519);
+        let ordinary = graph_test_object("ordinary", 1103);
+        let mut root = graph_test_object("root", 512);
+        graph_test_attr(&mut root, "memberOf", &[&parent.dn]);
+        let mut zeta = graph_test_object("zeta", 1100);
+        graph_test_attr(&mut zeta, "memberOf", &[&root.dn, &root.dn, &ordinary.dn]);
+        let mut alpha = graph_test_object("alpha", 1101);
+        graph_test_attr(&mut alpha, "memberOf", &[&root.dn]);
+        graph_test_attr(&mut alpha, "sIDHistory", &["S-1-5-21-1-2-3-519"]);
+
+        let graph = ControlGraph::build(&graph_test_snapshot(vec![
+            zeta, alpha, root, parent, ordinary,
+        ]));
+        let edges: Vec<_> = graph
+            .edges_view()
+            .map(|(from, to, kind)| (from.rid().unwrap(), to.rid().unwrap(), kind))
+            .collect();
+
+        assert_eq!(
+            edges,
+            vec![
+                (1100, 512, "MemberOf"),
+                (1100, 512, "MemberOf"),
+                (1100, 1103, "MemberOf"),
+                (1101, 512, "MemberOf"),
+                (1101, 519, "SidHistory"),
+                (512, 519, "MemberOf"),
+            ],
+        );
+        assert_eq!(graph.stats(), (5, 6));
+
+        let direct = graph.direct_edges_to_tier0(EdgeKind::MemberOf);
+        assert_eq!(
+            direct
+                .iter()
+                .map(|(from, to)| (from.as_str(), to.as_str()))
+                .collect::<Vec<_>>(),
+            vec![("alpha", "root"), ("zeta", "root")],
+        );
+    }
+
+    #[test]
+    fn cheapest_paths_handle_zero_cost_cycles_and_sort_by_cost_then_label() {
+        let root = graph_test_object("root", 512);
+        let mut host = graph_test_object("host$", 1103);
+        graph_test_attr(&mut host, "memberOf", &[&root.dn]);
+        let mut zeta = graph_test_object("zeta", 1102);
+        let mut middle = graph_test_object("middle", 1101);
+        graph_test_attr(&mut middle, "memberOf", &[&zeta.dn, &root.dn]);
+        graph_test_attr(&mut zeta, "memberOf", &[&middle.dn]);
+        let mut alpha = graph_test_object("alpha", 1100);
+        graph_test_attr(&mut alpha, "memberOf", &[&root.dn]);
+        let mut beta = graph_test_object("beta", 1104);
+        for account in [&mut zeta, &mut beta] {
+            graph_test_attr(
+                account,
+                "msDS-AllowedToDelegateTo",
+                &["HOST/HOST.contoso.com:389/instance"],
+            );
+        }
+
+        let graph = ControlGraph::build(&graph_test_snapshot(vec![
+            zeta, beta, host, middle, alpha, root,
+        ]));
+        let paths = graph.paths_to_tier0();
+        assert_eq!(
+            paths
+                .iter()
+                .map(|path| (path.principal.as_str(), path.cost))
+                .collect::<Vec<_>>(),
+            vec![
+                ("alpha", 0),
+                ("host$", 0),
+                ("middle", 0),
+                ("zeta", 0),
+                ("beta", 2)
+            ],
+        );
+
+        let zeta = &paths[3];
+        assert_eq!(zeta.principal_sid, graph_test_sid(1102).to_string());
+        assert_eq!(
+            zeta.steps
+                .iter()
+                .map(|step| (step.from.as_str(), step.edge, step.to.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("zeta", "MemberOf", "middle"),
+                ("middle", "MemberOf", "root")
+            ],
+        );
+        assert_eq!(zeta.steps[0].from_sid, zeta.principal_sid);
+        assert_eq!(zeta.steps[0].to_sid, zeta.steps[1].from_sid);
+        assert_eq!(zeta.steps[1].to_sid, graph_test_sid(512).to_string());
+    }
+
+    #[test]
+    fn paths_keep_separate_tier_zero_targets_and_exclude_tier_zero_sources() {
+        let mut builtin = graph_test_object("builtin", 1101);
+        let builtin_sid = Sid::parse("S-1-5-32-544").unwrap();
+        builtin
+            .bin
+            .insert("objectSid".into(), vec![builtin_sid.to_bytes()]);
+        let mut root = graph_test_object("root", 512);
+        graph_test_attr(&mut root, "memberOf", &[&builtin.dn]);
+        let mut user = graph_test_object("user", 1100);
+        graph_test_attr(&mut user, "memberOf", &[&root.dn, &builtin.dn]);
+
+        let graph = ControlGraph::build(&graph_test_snapshot(vec![user, root, builtin]));
+        let paths = graph.paths_to_tier0();
+        let mut routes: Vec<_> = paths
+            .iter()
+            .map(|path| (path.principal.as_str(), path.target.as_str()))
+            .collect();
+        routes.sort_unstable();
+
+        assert_eq!(routes, [("user", "builtin"), ("user", "root")]);
+    }
+
+    #[test]
+    fn build_with_uses_the_supplied_forest_schema() {
+        let guid = Guid::parse("00000000-0000-0000-0000-000000000001").unwrap();
+        let trustee = graph_test_sid(1100);
+        let trustee_bytes = trustee.to_bytes();
+        let ace_len = 28 + u16::try_from(trustee_bytes.len()).unwrap();
+        let acl_len = 8 + ace_len;
+        let mut descriptor = vec![1, 0, 0x04, 0x80];
+        descriptor.extend_from_slice(&[0; 12]);
+        descriptor.extend_from_slice(&20u32.to_le_bytes());
+        descriptor.extend_from_slice(&[4, 0]);
+        descriptor.extend_from_slice(&acl_len.to_le_bytes());
+        descriptor.extend_from_slice(&[1, 0, 0, 0]);
+        descriptor.extend_from_slice(&[0x05, 0]);
+        descriptor.extend_from_slice(&ace_len.to_le_bytes());
+        descriptor.extend_from_slice(&AccessMask::READ_PROP.bits().to_le_bytes());
+        descriptor.extend_from_slice(&1u32.to_le_bytes());
+        descriptor.extend_from_slice(&guid.0);
+        descriptor.extend_from_slice(&trustee_bytes);
+
+        let mut root = graph_test_object("root", 512);
+        root.bin
+            .insert("nTSecurityDescriptor".into(), vec![descriptor]);
+        let snapshot = graph_test_snapshot(vec![root]);
+
+        assert_eq!(ControlGraph::build(&snapshot).stats(), (1, 0));
+        let mut schema = SchemaMap::new();
+        schema.insert("msLAPS-EncryptedPassword", guid);
+        let graph = ControlGraph::build_with(&snapshot, &schema);
+
+        assert_eq!(graph.stats(), (2, 1));
+        let target = graph_test_sid(512);
+        assert_eq!(
+            graph.edges_view().next(),
+            Some((&trustee, &target, "ReadLapsPassword"))
+        );
+        assert!(graph.paths_to_tier0()[0].fully_executable());
+    }
+
+    #[test]
+    fn acl_edge_metadata_preserves_the_underlying_primitive() {
+        let primitive = ControlPrimitive::WriteOwner;
+        let edge = EdgeKind::Acl(primitive);
+
+        assert_eq!(
+            (edge.name(), edge.weight(), edge.impact(), edge.mitigation()),
+            (
+                primitive.name(),
+                primitive.cost(),
+                primitive.impact(),
+                primitive.mitigation()
+            ),
+        );
+    }
+
+    #[test]
+    fn delegation_edge_metadata_has_distinct_names_and_equal_weights() {
+        for (kind, name, mitigation_fragment) in [
+            (
+                EdgeKind::AllowedToDelegate,
+                "AllowedToDelegate",
+                "msDS-AllowedToDelegateTo",
+            ),
+            (
+                EdgeKind::UnconstrainedDelegation,
+                "UnconstrainedDelegation",
+                "TRUSTED_FOR_DELEGATION",
+            ),
+        ] {
+            assert_eq!(kind.name(), name);
+            assert_eq!(kind.weight(), 2);
+            assert!(!kind.impact().is_empty());
+            assert!(kind.mitigation().contains(mitigation_fragment));
+        }
+        assert_eq!(EdgeKind::Coercible.weight(), 2);
+    }
+
+    #[test]
+    fn edges_without_executor_templates_also_have_no_command() {
+        for kind in [
+            EdgeKind::SidHistory,
+            EdgeKind::UnconstrainedDelegation,
+            EdgeKind::Acl(ControlPrimitive::WriteOwner),
+        ] {
+            assert_eq!(kind.executor(), None, "{kind:?}");
+            assert_eq!(kind.command("source", "target"), None, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn empty_path_renders_endpoints_and_is_not_executable() {
+        let path = AttackPath {
+            principal: "source".into(),
+            principal_sid: graph_test_sid(1100).to_string(),
+            target: "target".into(),
+            cost: 0,
+            steps: Vec::new(),
+        };
+
+        assert_eq!(path.render(), "source \u{2192} target");
+        assert!(!path.fully_executable());
+    }
+
     /// The S2/S5 edge kinds each carry a name, impact, mitigation, and (for the walkable ones)
     /// an `adhammer` command — so `scan` can plan and report them like every other hop.
     #[test]

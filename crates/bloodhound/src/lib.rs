@@ -599,6 +599,422 @@ fn crc32(data: &[u8]) -> u32 {
 mod tests {
     use super::*;
 
+    use adhammer_core::object::uac;
+    use adhammer_core::snapshot::DomainInfo;
+
+    const FIXTURE_DN: &str = "DC=contoso,DC=com";
+    const FIXTURE_DOMAIN_SID: &str = "S-1-5-21-111-222-333";
+    const FIXTURE_USER_SID: &str = "S-1-5-21-111-222-333-1100";
+
+    fn export_fixture_object(dn: &str, classes: &[&str], sid: Option<&str>) -> AdObject {
+        let mut object = AdObject {
+            dn: dn.into(),
+            ..AdObject::default()
+        };
+        object.attrs.insert(
+            "objectClass".into(),
+            classes.iter().map(|class| (*class).into()).collect(),
+        );
+        if let Some(sid) = sid {
+            object.bin.insert(
+                "objectSid".into(),
+                vec![Sid::parse(sid).unwrap().to_bytes()],
+            );
+        }
+        object
+    }
+
+    fn export_fixture_snapshot(objects: Vec<AdObject>) -> Snapshot {
+        Snapshot::new(
+            DomainInfo {
+                domain_dn: FIXTURE_DN.into(),
+                domain_sid: Sid::parse(FIXTURE_DOMAIN_SID),
+                ..DomainInfo::default()
+            },
+            objects,
+        )
+    }
+
+    fn exported_documents(snapshot: &Snapshot) -> HashMap<String, Value> {
+        let files = export_files(snapshot);
+        let count = files.len();
+        let documents: HashMap<_, _> = files
+            .into_iter()
+            .map(|(name, bytes)| (name, serde_json::from_slice(&bytes).unwrap()))
+            .collect();
+        assert_eq!(count, documents.len());
+        documents
+    }
+
+    #[test]
+    fn export_files_emits_all_seven_empty_v5_documents() {
+        let docs = exported_documents(&export_fixture_snapshot(vec![]));
+        assert_eq!(docs.len(), 7);
+        for kind in [
+            "users",
+            "computers",
+            "groups",
+            "domains",
+            "ous",
+            "gpos",
+            "containers",
+        ] {
+            assert_eq!(
+                docs[&format!("contoso.com_{kind}.json")],
+                json!({
+                    "data": [],
+                    "meta": {"methods": 0, "type": kind, "count": 0, "version": 5}
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn export_files_defaults_optional_user_fields_and_skips_invalid_identities() {
+        let mut user = export_fixture_object(
+            "CN=Example,DC=contoso,DC=com",
+            &["user"],
+            Some(FIXTURE_USER_SID),
+        );
+        user.attrs.insert("cn".into(), vec!["Example".into()]);
+        user.bin
+            .insert("nTSecurityDescriptor".into(), vec![vec![0]]);
+
+        let missing_sid = export_fixture_object("CN=Contoso,DC=contoso,DC=com", &["user"], None);
+        let mut invalid_sid =
+            export_fixture_object("CN=Example2,DC=contoso,DC=com", &["user"], None);
+        invalid_sid.bin.insert("objectSid".into(), vec![vec![1, 1]]);
+        let mut invalid_guid = export_fixture_object(
+            "OU=Example,DC=contoso,DC=com",
+            &["organizationalUnit"],
+            None,
+        );
+        invalid_guid
+            .bin
+            .insert("objectGUID".into(), vec![vec![0; 15]]);
+
+        let snapshot = Snapshot::new(
+            DomainInfo {
+                domain_dn: FIXTURE_DN.into(),
+                ..DomainInfo::default()
+            },
+            vec![missing_sid, user, invalid_sid, invalid_guid],
+        );
+        let docs = exported_documents(&snapshot);
+        assert_eq!(docs["contoso.com_ous.json"]["data"], json!([]));
+        assert_eq!(
+            docs["contoso.com_users.json"],
+            json!({
+                "meta": {"methods": 0, "type": "users", "count": 1, "version": 5},
+                "data": [{
+                    "ObjectIdentifier": FIXTURE_USER_SID,
+                    "Aces": [], "IsDeleted": false, "IsACLProtected": false,
+                    "PrimaryGroupSID": null, "HasSIDHistory": [], "SPNTargets": [],
+                    "AllowedToDelegate": [],
+                    "Properties": {
+                        "domain": "CONTOSO.COM", "domainsid": "",
+                        "name": "EXAMPLE@CONTOSO.COM",
+                        "distinguishedname": "CN=EXAMPLE,DC=CONTOSO,DC=COM",
+                        "whencreated": 0, "admincount": false, "highvalue": false,
+                        "enabled": true, "unconstraineddelegation": false, "trustedtoauth": false,
+                        "pwdlastset": -1, "lastlogontimestamp": -1, "samaccountname": "",
+                        "dontreqpreauth": false, "passwordnotreqd": false,
+                        "sensitive": false, "hasspn": false
+                    }
+                }]
+            })
+        );
+    }
+
+    #[test]
+    fn export_files_preserves_optional_user_properties_and_account_flags() {
+        let mut user = export_fixture_object(
+            "CN=Example,DC=contoso,DC=com",
+            &["user"],
+            Some(FIXTURE_USER_SID),
+        );
+        for (key, value) in [
+            ("sAMAccountName", "example"),
+            ("userPrincipalName", "example@contoso.com"),
+            ("description", "example"),
+            ("adminCount", "1"),
+            ("whenCreated", "123"),
+        ] {
+            user.attrs.insert(key.into(), vec![value.into()]);
+        }
+        let flags = uac::DONT_REQ_PREAUTH
+            | uac::PASSWD_NOTREQD
+            | uac::NOT_DELEGATED
+            | uac::TRUSTED_TO_AUTH_FOR_DELEGATION;
+        user.attrs
+            .insert("userAccountControl".into(), vec![flags.to_string()]);
+        user.attrs.insert(
+            "servicePrincipalName".into(),
+            vec!["HTTP/example.com".into(), "HTTP/contoso.com".into()],
+        );
+
+        let docs = exported_documents(&export_fixture_snapshot(vec![user]));
+        let properties = &docs["contoso.com_users.json"]["data"][0]["Properties"];
+        assert_eq!(properties["samaccountname"], "example");
+        assert_eq!(properties["email"], "example@contoso.com");
+        assert_eq!(properties["description"], "example");
+        assert_eq!(properties["whencreated"], 123);
+        assert_eq!(
+            properties["serviceprincipalnames"],
+            json!(["HTTP/example.com", "HTTP/contoso.com"])
+        );
+        for key in [
+            "admincount",
+            "hasspn",
+            "dontreqpreauth",
+            "passwordnotreqd",
+            "sensitive",
+            "trustedtoauth",
+        ] {
+            assert_eq!(properties[key], true, "{key}");
+        }
+    }
+
+    #[test]
+    fn export_files_emits_computer_collection_defaults_and_valid_sid_history() {
+        let mut computer = export_fixture_object(
+            "CN=Example,DC=contoso,DC=com",
+            &["user", "CoMpUtEr"],
+            Some("S-1-5-21-111-222-333-1200"),
+        );
+        for (key, value) in [
+            ("sAMAccountName", "example$"),
+            ("primaryGroupID", "515"),
+            ("pwdLastSet", "116444736009999999"),
+            ("lastLogonTimestamp", "-1"),
+        ] {
+            computer.attrs.insert(key.into(), vec![value.into()]);
+        }
+        computer.attrs.insert(
+            "userAccountControl".into(),
+            vec![(uac::ACCOUNTDISABLE | uac::TRUSTED_FOR_DELEGATION).to_string()],
+        );
+        computer.bin.insert(
+            "sIDHistory".into(),
+            vec![vec![0], Sid::parse(FIXTURE_USER_SID).unwrap().to_bytes()],
+        );
+
+        let docs = exported_documents(&export_fixture_snapshot(vec![computer]));
+        assert_eq!(docs["contoso.com_users.json"]["data"], json!([]));
+        let node = &docs["contoso.com_computers.json"]["data"][0];
+        assert_eq!(node["ObjectIdentifier"], "S-1-5-21-111-222-333-1200");
+        assert_eq!(node["Properties"]["name"], "EXAMPLE.CONTOSO.COM");
+        assert_eq!(node["Properties"]["operatingsystem"], "");
+        assert_eq!(node["Properties"]["enabled"], false);
+        assert_eq!(node["Properties"]["unconstraineddelegation"], true);
+        assert_eq!(node["Properties"]["pwdlastset"], 0);
+        assert_eq!(node["Properties"]["lastlogontimestamp"], -1);
+        assert_eq!(node["PrimaryGroupSID"], "S-1-5-21-111-222-333-515");
+        assert_eq!(
+            node["HasSIDHistory"],
+            json!([{"ObjectIdentifier": FIXTURE_USER_SID, "ObjectType": "User"}])
+        );
+        for key in ["AllowedToDelegate", "AllowedToAct", "DumpSMSAPassword"] {
+            assert_eq!(node[key], json!([]));
+        }
+        for key in [
+            "Sessions",
+            "PrivilegedSessions",
+            "RegistrySessions",
+            "LocalAdmins",
+            "RemoteDesktopUsers",
+            "DcomUsers",
+            "PSRemoteUsers",
+        ] {
+            assert_eq!(
+                node[key],
+                json!({"Results": [], "Collected": false, "FailureReason": null})
+            );
+        }
+        assert_eq!(node.get("Status"), Some(&Value::Null));
+    }
+
+    #[test]
+    fn export_files_resolves_members_case_insensitively_and_marks_local_tier_zero() {
+        let user = export_fixture_object(
+            "CN=Example,DC=contoso,DC=com",
+            &["user"],
+            Some(FIXTURE_USER_SID),
+        );
+        let mut local = export_fixture_object(
+            "CN=Contoso,DC=contoso,DC=com",
+            &["group"],
+            Some("S-1-5-21-111-222-333-512"),
+        );
+        local.attrs.insert(
+            "member".into(),
+            vec![
+                "cn=example,dc=contoso,dc=com".into(),
+                "CN=Missing,DC=contoso,DC=com".into(),
+            ],
+        );
+        let foreign = export_fixture_object(
+            "CN=Example,DC=example,DC=com",
+            &["group"],
+            Some("S-1-5-21-444-555-666-512"),
+        );
+
+        let docs = exported_documents(&export_fixture_snapshot(vec![local, foreign, user]));
+        let groups = docs["contoso.com_groups.json"]["data"].as_array().unwrap();
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0]["Properties"]["highvalue"], true);
+        assert_eq!(
+            groups[0]["Members"],
+            json!([{"ObjectIdentifier": FIXTURE_USER_SID, "ObjectType": "User"}])
+        );
+        assert_eq!(groups[1]["Properties"]["highvalue"], false);
+        assert_eq!(groups[1]["Members"], json!([]));
+    }
+
+    #[test]
+    fn export_files_emits_directory_container_and_policy_node_shapes() {
+        let domain = export_fixture_object(FIXTURE_DN, &["domainDNS"], Some(FIXTURE_DOMAIN_SID));
+        let mut objects = vec![domain];
+        for (class, last_byte) in [
+            ("organizationalUnit", 10),
+            ("groupPolicyContainer", 11),
+            ("container", 12),
+            ("top", 13),
+        ] {
+            let mut object = export_fixture_object(
+                &format!("CN=Example{last_byte},DC=contoso,DC=com"),
+                &[class],
+                None,
+            );
+            let mut guid = [0; 16];
+            guid[15] = last_byte;
+            object.bin.insert("objectGUID".into(), vec![guid.to_vec()]);
+            objects.push(object);
+        }
+
+        let docs = exported_documents(&export_fixture_snapshot(objects));
+        let domain = &docs["contoso.com_domains.json"]["data"][0];
+        assert_eq!(domain["ObjectIdentifier"], FIXTURE_DOMAIN_SID);
+        assert_eq!(domain["Properties"]["name"], "CONTOSO.COM");
+        assert_eq!(domain["Trusts"], json!([]));
+
+        let ou = &docs["contoso.com_ous.json"]["data"][0];
+        assert_eq!(
+            ou["ObjectIdentifier"],
+            "00000000-0000-0000-0000-00000000000A"
+        );
+        for node in [domain, ou] {
+            assert_eq!(node["Links"], json!([]));
+            assert_eq!(node["ChildObjects"], json!([]));
+            assert_eq!(
+                node["GPOChanges"],
+                json!({
+                    "LocalAdmins": [], "RemoteDesktopUsers": [], "DcomUsers": [],
+                    "PSRemoteUsers": [], "AffectedComputers": []
+                })
+            );
+        }
+
+        let gpo = &docs["contoso.com_gpos.json"]["data"][0];
+        assert_eq!(
+            gpo["ObjectIdentifier"],
+            "00000000-0000-0000-0000-00000000000B"
+        );
+        assert!(gpo.get("ChildObjects").is_none());
+        let containers = docs["contoso.com_containers.json"]["data"]
+            .as_array()
+            .unwrap();
+        assert_eq!(containers.len(), 2);
+        for (node, expected) in containers.iter().zip([
+            "00000000-0000-0000-0000-00000000000C",
+            "00000000-0000-0000-0000-00000000000D",
+        ]) {
+            assert_eq!(node["ObjectIdentifier"], expected);
+            assert_eq!(node["ChildObjects"], json!([]));
+        }
+    }
+
+    #[test]
+    fn export_files_orders_owner_before_inherited_allow_ace_and_skips_denies() {
+        let user = export_fixture_object(
+            "CN=Example,DC=contoso,DC=com",
+            &["user"],
+            Some(FIXTURE_USER_SID),
+        );
+        let owner = Sid::parse(FIXTURE_USER_SID).unwrap().to_bytes();
+        let trustee_id = "S-1-5-21-111-222-333-1200";
+        let trustee = Sid::parse(trustee_id).unwrap().to_bytes();
+        let ace_size = 8 + trustee.len() as u16;
+        let acl_size = 8 + 2 * ace_size;
+        let dacl_offset = 20 + owner.len() as u32;
+
+        let mut descriptor = vec![1, 0, 0x04, 0x80];
+        descriptor.extend_from_slice(&20u32.to_le_bytes());
+        descriptor.extend_from_slice(&[0; 8]);
+        descriptor.extend_from_slice(&dacl_offset.to_le_bytes());
+        descriptor.extend_from_slice(&owner);
+        descriptor.extend_from_slice(&[2, 0]);
+        descriptor.extend_from_slice(&acl_size.to_le_bytes());
+        descriptor.extend_from_slice(&[2, 0, 0, 0]);
+        for (ace_type, flags) in [(1, 0), (0, 0x10)] {
+            descriptor.extend_from_slice(&[ace_type, flags]);
+            descriptor.extend_from_slice(&ace_size.to_le_bytes());
+            descriptor.extend_from_slice(&AccessMask::WRITE_DAC.bits().to_le_bytes());
+            descriptor.extend_from_slice(&trustee);
+        }
+
+        let mut group = export_fixture_object(
+            "CN=Contoso,DC=contoso,DC=com",
+            &["group"],
+            Some("S-1-5-21-111-222-333-513"),
+        );
+        group
+            .bin
+            .insert("nTSecurityDescriptor".into(), vec![descriptor]);
+        let docs = exported_documents(&export_fixture_snapshot(vec![group, user]));
+        assert_eq!(
+            docs["contoso.com_groups.json"]["data"][0]["Aces"],
+            json!([
+                {"PrincipalSID": FIXTURE_USER_SID, "PrincipalType": "User",
+                 "RightName": "Owns", "IsInherited": false},
+                {"PrincipalSID": trustee_id, "PrincipalType": "Base",
+                 "RightName": "WriteDacl", "IsInherited": true}
+            ])
+        );
+    }
+
+    #[test]
+    fn zip_store_preserves_exported_names_and_json_payloads() {
+        let files = export_files(&export_fixture_snapshot(vec![]));
+        let archive = zip_store(&files);
+        let mut offset = 0;
+        for (name, bytes) in &files {
+            let method = u16::from_le_bytes(archive[offset + 8..offset + 10].try_into().unwrap());
+            let size = u32::from_le_bytes(archive[offset + 18..offset + 22].try_into().unwrap());
+            let name_len =
+                u16::from_le_bytes(archive[offset + 26..offset + 28].try_into().unwrap());
+            let extra_len =
+                u16::from_le_bytes(archive[offset + 28..offset + 30].try_into().unwrap());
+            let name_start = offset + 30;
+            let data_start = name_start + usize::from(name_len) + usize::from(extra_len);
+            assert_eq!(method, 0);
+            assert_eq!(name_len as usize, name.len());
+            assert_eq!(
+                &archive[name_start..name_start + name.len()],
+                name.as_bytes()
+            );
+            assert_eq!(size as usize, bytes.len());
+            offset = data_start + bytes.len();
+            assert_eq!(&archive[data_start..offset], bytes.as_slice());
+        }
+        let eocd = &archive[archive.len() - 22..];
+        assert_eq!(u16::from_le_bytes(eocd[10..12].try_into().unwrap()), 7);
+        assert_eq!(
+            u32::from_le_bytes(eocd[16..20].try_into().unwrap()) as usize,
+            offset
+        );
+    }
+
     #[test]
     fn crc32_matches_known_vector() {
         // CRC-32 of "123456789" is 0xCBF43926.

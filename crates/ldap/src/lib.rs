@@ -379,6 +379,131 @@ impl LdapClient {
 mod tests {
     use super::*;
 
+    use std::mem::size_of;
+
+    #[test]
+    fn octet_round_trips_at_definite_length_boundaries() {
+        let cases: &[(usize, &[u8])] = &[
+            (0, &[0x04, 0x00]),
+            (127, &[0x04, 0x7f]),
+            (128, &[0x04, 0x81, 0x80]),
+            (255, &[0x04, 0x81, 0xff]),
+        ];
+        for &(len, header) in cases {
+            let value = vec![0xa5; len];
+            let encoded = octet(&value);
+            assert_eq!(&encoded[..header.len()], header);
+            let (tag, start, size, end) = read_tlv(&encoded, 0).unwrap();
+            assert_eq!(
+                (tag, start, size, end),
+                (0x04, header.len(), len, encoded.len())
+            );
+            assert_eq!(&encoded[start..end], value.as_slice());
+        }
+    }
+
+    #[test]
+    fn der_len_switches_from_three_to_four_length_octets() {
+        assert_eq!(der_len(0x00ff_ffff), [0x83, 0xff, 0xff, 0xff]);
+        assert_eq!(der_len(0x0100_0000), [0x84, 0x01, 0x00, 0x00, 0x00]);
+    }
+
+    #[test]
+    fn integer_retains_the_sign_at_signed_byte_boundaries() {
+        let cases: &[(i64, &[u8])] = &[
+            (0, &[0]),
+            (127, &[0x7f]),
+            (128, &[0, 0x80]),
+            (-1, &[0xff]),
+            (-128, &[0x80]),
+            (-129, &[0xff, 0x7f]),
+            (i64::MIN, &[0x80, 0, 0, 0, 0, 0, 0, 0]),
+        ];
+        for &(value, expected) in cases {
+            let encoded = integer(value);
+            let (tag, start, len, end) = read_tlv(&encoded, 0).unwrap();
+            assert_eq!((tag, len, end), (0x02, expected.len(), encoded.len()));
+            assert_eq!(&encoded[start..end], expected, "{value}");
+        }
+    }
+
+    #[test]
+    fn scalar_children_decode_in_order_at_the_exact_sequence_boundary() {
+        let message = seq(&[boolean(true), boolean(false), enumerated(2), seq(&[])]);
+        assert_eq!(
+            message,
+            [0x30, 0x0b, 0x01, 0x01, 0xff, 0x01, 0x01, 0x00, 0x0a, 0x01, 0x02, 0x30, 0x00],
+        );
+
+        let (_, first, _, end) = read_tlv(&message, 0).unwrap();
+        let (tag, start, len, second) = read_tlv_in(&message, first, end).unwrap();
+        assert_eq!((tag, len, message[start]), (0x01, 1, 0xff));
+        let (tag, start, len, third) = read_tlv_in(&message, second, end).unwrap();
+        assert_eq!((tag, len, message[start]), (0x01, 1, 0x00));
+        let (tag, start, len, fourth) = read_tlv_in(&message, third, end).unwrap();
+        assert_eq!(
+            (tag, parse_nonnegative_i64(&message, start, len).unwrap()),
+            (0x0a, 2)
+        );
+        assert_eq!(
+            read_tlv_in(&message, fourth, end).unwrap(),
+            (0x30, end, 0, end)
+        );
+        assert!(read_tlv_in(&message, end, end).is_err());
+    }
+
+    #[test]
+    fn read_tlv_rejects_missing_tag_and_incomplete_length_headers() {
+        let cases: &[(&[u8], usize)] = &[
+            (&[], 0),
+            (&[0x04], 0),
+            (&[0x04, 0x82, 0x01], 0),
+            (&[0x04, 0x00], 2),
+        ];
+        for &(input, offset) in cases {
+            assert!(read_tlv(input, offset).is_err(), "{input:?} at {offset}");
+        }
+    }
+
+    #[test]
+    fn child_tlv_cannot_consume_the_next_tlv_in_the_backing_buffer() {
+        let bytes = [0x30, 0x02, 0x04, 0x01, 0x04, 0x00];
+        let (_, child, _, parent_end) = read_tlv(&bytes, 0).unwrap();
+
+        assert_eq!(read_tlv(&bytes, child).unwrap(), (0x04, 4, 1, 5));
+        assert_eq!(read_tlv(&bytes, parent_end).unwrap(), (0x04, 6, 0, 6));
+        assert!(read_tlv_in(&bytes, child, parent_end).is_err());
+        assert!(read_tlv_in(&bytes, child, bytes.len() + 1).is_err());
+    }
+
+    #[test]
+    fn nonnegative_integer_round_trips_at_selected_width_boundaries() {
+        for expected in [0, 127, 128, i32::MAX as i64 + 1, i64::MAX] {
+            let encoded = integer(expected);
+            let (_, start, len, _) = read_tlv(&encoded, 0).unwrap();
+            assert_eq!(
+                parse_nonnegative_i64(&encoded, start, len).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn nonnegative_integer_rejects_invalid_width_and_ranges() {
+        let bytes = [0; size_of::<i64>() + 1];
+        for (start, len) in [
+            (0, 0),
+            (0, bytes.len()),
+            (bytes.len() - 1, 2),
+            (usize::MAX, 1),
+        ] {
+            assert!(
+                parse_nonnegative_i64(&bytes, start, len).is_err(),
+                "start={start}, len={len}"
+            );
+        }
+    }
+
     #[test]
     fn ber_integer_is_minimal() {
         assert_eq!(integer(3), vec![0x02, 0x01, 0x03]);

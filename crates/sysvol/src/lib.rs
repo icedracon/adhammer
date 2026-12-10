@@ -234,6 +234,188 @@ pub fn write_dump(hits: &[GppHit], path: &Path) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    use super::gpp::{decrypt_cpassword, extract_cpasswords};
+    use super::gptmpl::{parse_registry_values, policy_findings};
+    use adhammer_core::finding::{WireDirection, WireLayer};
+    use base64::{engine::general_purpose::STANDARD, Engine};
+
+    #[test]
+    fn finding_returns_none_for_no_hits() {
+        assert!(finding(&[]).is_none());
+    }
+
+    #[test]
+    fn finding_caps_evidence_and_exchange_but_keeps_every_affected_hit() {
+        for (count, reported) in [(24, 24), (25, 25), (26, 25)] {
+            let hits: Vec<_> = (0..count)
+                .map(|index| GppHit {
+                    file: PathBuf::from(format!("Groups{index}.xml")),
+                    user: (index != 0).then(|| "contoso".to_owned()),
+                    password: SecretString::from("example"),
+                })
+                .collect();
+
+            let report = finding(&hits).unwrap();
+            assert_eq!(report.id, "A-GppPassword");
+            assert_eq!(report.severity, Severity::Critical);
+            assert_eq!(report.weight_bonus, 10 * count as u32);
+            assert_eq!(report.affected.len(), count);
+            assert_eq!(report.affected[0], "<no user> :: Groups0.xml");
+            assert_eq!(
+                report.affected.last().unwrap(),
+                &format!("contoso :: Groups{}.xml", count - 1)
+            );
+            assert_eq!(report.evidence.len(), reported);
+            assert_eq!(report.evidence[0].source, "SYSVOL GPP Groups0.xml");
+            assert!(report.evidence[0].value.contains("(user <no user>)"));
+            assert_eq!(report.exchange.len(), 2 * reported);
+            assert_eq!(report.exchange[0].layer, WireLayer::Smb);
+            assert_eq!(report.exchange[0].direction, WireDirection::Sent);
+            assert_eq!(report.exchange[1].direction, WireDirection::Recv);
+            assert!(report.exchange[1].summary.contains("user=<no user>"));
+        }
+    }
+
+    #[test]
+    fn decrypt_cpassword_accepts_padded_known_answer_with_surrounding_whitespace() {
+        let password =
+            decrypt_cpassword(" \r\n\tj1Uyj3Vx8TY9LtLZil2uAuZkFQA/4latT76ZwgdHdhw=\t\n ").unwrap();
+        assert_eq!(password.expose_secret(), "Local*P4ssword!");
+    }
+
+    #[test]
+    fn decrypt_cpassword_rejects_invalid_base64_and_off_block_lengths() {
+        let error = decrypt_cpassword("%%%%").unwrap_err();
+        assert!(error.downcast_ref::<base64::DecodeError>().is_some());
+
+        for length in [0, 15, 17] {
+            let encoded = STANDARD.encode(vec![0u8; length]);
+            let error = decrypt_cpassword(&encoded).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!("cpassword length {length} is not an AES block multiple")
+            );
+        }
+    }
+
+    #[test]
+    fn extract_cpasswords_uses_account_fallbacks_without_borrowing_from_parent() {
+        let xml = r#"<Groups userName="example">
+        <Properties name="example" userName="" newName="contoso" cpassword="first"/>
+        <Properties accountName="example" cpassword="second"/>
+        <Properties name="contoso" cpassword="third"/>
+        <Properties cpassword="fourth"/>
+    </Groups>"#;
+        assert_eq!(
+            extract_cpasswords(xml),
+            [
+                ("first".to_owned(), Some("contoso".to_owned())),
+                ("second".to_owned(), Some("example".to_owned())),
+                ("third".to_owned(), Some("contoso".to_owned())),
+                ("fourth".to_owned(), None),
+            ]
+        );
+    }
+
+    #[test]
+    fn extract_cpasswords_preserves_previous_hits_when_final_value_is_unterminated() {
+        assert!(extract_cpasswords("").is_empty());
+        let xml = r#"<Properties cpassword="first"/><Properties cpassword="unterminated"#;
+        assert_eq!(extract_cpasswords(xml), [("first".to_owned(), None)]);
+    }
+
+    #[test]
+    fn parse_registry_values_handles_case_duplicates_and_untyped_values() {
+        let inf = "[Unicode]\r\n\
+               Outside=4,0\r\n\
+               [rEgIsTrY vAlUeS]\r\n\
+               MACHINE\\Example\\Value=4,1\r\n\
+               \r\n\
+               machine\\EXAMPLE\\value = 1,\"contoso.com,example.com=x\" \r\n\
+               MACHINE\\Example\\Untyped = \"example.com\"\r\n\
+               MACHINE\\Example\\Empty = 1,\r\n\
+               [Version]\r\n\
+               Outside=4,0\r\n";
+        let map = parse_registry_values(inf);
+        assert_eq!(map.len(), 3);
+        assert_eq!(map[r"machine\example\value"], "contoso.com,example.com=x");
+        assert_eq!(map[r"machine\example\untyped"], "example.com");
+        assert_eq!(map[r"machine\example\empty"], "");
+    }
+
+    #[test]
+    fn parse_registry_values_skips_malformed_lines_and_requires_a_valid_header() {
+        for inf in ["", "Example=4,0", "[Registry Values\nExample=4,0"] {
+            assert!(parse_registry_values(inf).is_empty());
+        }
+        let inf = "[Registry Values]\nmalformed line\nExample=4,1\n[Invalid\nOutside=4,0\n";
+        let map = parse_registry_values(inf);
+        assert_eq!(map.len(), 1);
+        assert_eq!(map["example"], "1");
+    }
+
+    #[test]
+    fn policy_findings_handles_ntlm_thresholds_and_malformed_numbers() {
+        for (level, expected) in [
+            ("2", Some(("A-NtlmV1", Severity::High))),
+            ("3", Some(("A-NtlmWeak", Severity::Medium))),
+            ("4", Some(("A-NtlmWeak", Severity::Medium))),
+            ("5", None),
+            ("", None),
+            ("invalid", None),
+        ] {
+            let inf = format!(
+                "[Registry Values]\nMACHINE\\Example\\Lsa\\LmCompatibilityLevel=4,{level}\n\
+             MACHINE\\Example\\NTDS\\Parameters\\LDAPServerIntegrity=4,2\n"
+            );
+            let findings = policy_findings(&parse_registry_values(&inf));
+            let actual: Vec<_> = findings
+                .iter()
+                .map(|f| (f.id.as_str(), f.severity))
+                .collect();
+            assert_eq!(
+                actual,
+                expected.into_iter().collect::<Vec<_>>(),
+                "level {level:?}"
+            );
+        }
+        assert!(policy_findings(&parse_registry_values("")).is_empty());
+    }
+
+    #[test]
+    fn policy_findings_reports_zero_for_smb_signing_lm_hash_and_netlogon_seal() {
+        for value in [0, 1] {
+            let inf = format!(
+                "[Registry Values]\n\
+             MACHINE\\Example\\LanManServer\\Parameters\\RequireSecuritySignature=4,{value}\n\
+             MACHINE\\Example\\Lsa\\NoLMHash=4,{value}\n\
+             MACHINE\\Example\\Netlogon\\Parameters\\RequireSignOrSeal=4,{value}\n"
+            );
+            let reports = policy_findings(&parse_registry_values(&inf));
+            let expected: &[(&str, Severity)] = if value == 0 {
+                &[
+                    ("A-SmbSigning", Severity::High),
+                    ("A-LmHashStored", Severity::Medium),
+                    ("A-NetlogonSeal", Severity::High),
+                ]
+            } else {
+                &[]
+            };
+            let actual: Vec<_> = reports
+                .iter()
+                .map(|r| (r.id.as_str(), r.severity))
+                .collect();
+            assert_eq!(actual.as_slice(), expected);
+            for report in reports {
+                assert_eq!(report.evidence.len(), 1);
+                assert_eq!(report.affected.len(), 1);
+                assert_eq!(report.affected[0], report.evidence[0].value);
+                assert_eq!(report.exchange.len(), 2);
+                assert!(report.impact.is_some());
+            }
+        }
+    }
+
     #[test]
     fn scan_walks_tree_and_recovers_password() {
         let dir = std::env::temp_dir().join(format!("adhammer_sysvol_{}", std::process::id()));

@@ -363,3 +363,104 @@ mod fuzz {
         }
     }
 }
+
+#[cfg(test)]
+mod build_tests {
+    use super::*;
+
+    const BASE: usize = 0x1000;
+
+    fn put_u16(b: &mut [u8], o: usize, v: u16) {
+        b[o..o + 2].copy_from_slice(&v.to_le_bytes());
+    }
+    fn put_u32(b: &mut [u8], o: usize, v: u32) {
+        b[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    }
+    /// Write a cell header at absolute offset `abs`: a negative size (= allocated) whose
+    /// magnitude is `data_len + 4`, matching what `Hive::cell` expects.
+    fn cell_hdr(b: &mut [u8], abs: usize, data_len: usize) {
+        let neg = (-((data_len as i32) + 4)) as u32;
+        put_u32(b, abs, neg);
+    }
+
+    /// Build a minimal valid hive: root `nk` → subkey `Select` (`nk`) → value
+    /// `Current` (REG_DWORD, inline) = 1. Mirrors the real `SYSTEM\Select\Current`
+    /// path the bootkey code walks, so the happy-path navigator is actually exercised
+    /// (the `fuzz` module only proves it never panics on garbage).
+    fn sample_hive() -> Vec<u8> {
+        // Cell rels (relative to the hbin base), laid out non-overlapping:
+        //   root nk   @ 0x00  data 0x52
+        //   lf list   @ 0x56  data 0x0c
+        //   Select nk @ 0x66  data 0x52
+        //   vlist     @ 0xbc  data 0x04
+        //   Current vk@ 0xc4  data 0x1b
+        let mut b = vec![0u8; BASE + 0x100];
+        b[0..4].copy_from_slice(b"regf");
+        put_u32(&mut b, 0x24, 0x00); // root cell rel
+
+        // root nk
+        cell_hdr(&mut b, BASE, 0x52);
+        let rk = BASE + 0x04;
+        b[rk..rk + 2].copy_from_slice(b"nk");
+        put_u32(&mut b, rk + 0x14, 1); // subkey count
+        put_u32(&mut b, rk + 0x1c, 0x56); // subkey-list rel
+        put_u32(&mut b, rk + 0x24, 0); // value count
+        put_u32(&mut b, rk + 0x28, 0xffff_ffff); // no value list
+
+        // lf subkey list (one entry → Select)
+        cell_hdr(&mut b, BASE + 0x56, 0x0c);
+        let lk = BASE + 0x56 + 0x04;
+        b[lk..lk + 2].copy_from_slice(b"lf");
+        put_u16(&mut b, lk + 2, 1); // entry count
+        put_u32(&mut b, lk + 4, 0x66); // child nk rel
+
+        // Select nk (ascii name, one value)
+        cell_hdr(&mut b, BASE + 0x66, 0x52);
+        let ck = BASE + 0x66 + 0x04;
+        b[ck..ck + 2].copy_from_slice(b"nk");
+        put_u16(&mut b, ck + 0x02, 0x20); // flags: compressed (ascii) name
+        put_u32(&mut b, ck + 0x14, 0); // subkey count
+        put_u32(&mut b, ck + 0x1c, 0xffff_ffff); // no subkeys
+        put_u32(&mut b, ck + 0x24, 1); // value count
+        put_u32(&mut b, ck + 0x28, 0xbc); // value-list rel
+        put_u16(&mut b, ck + 0x48, 6); // name length
+        b[ck + 0x4c..ck + 0x4c + 6].copy_from_slice(b"Select");
+
+        // value list (one entry → Current)
+        cell_hdr(&mut b, BASE + 0xbc, 0x04);
+        put_u32(&mut b, BASE + 0xbc + 0x04, 0xc4); // vk rel
+
+        // Current vk: inline REG_DWORD = 1, ascii name
+        cell_hdr(&mut b, BASE + 0xc4, 0x1b);
+        let vk = BASE + 0xc4 + 0x04;
+        b[vk..vk + 2].copy_from_slice(b"vk");
+        put_u16(&mut b, vk + 0x02, 7); // name length ("Current")
+        put_u32(&mut b, vk + 0x04, 0x8000_0004); // inline flag | len 4
+        put_u32(&mut b, vk + 0x08, 1); // inline data = 1
+        put_u16(&mut b, vk + 0x10, 1); // flags: ascii name
+        b[vk + 0x14..vk + 0x14 + 7].copy_from_slice(b"Current");
+
+        b
+    }
+
+    #[test]
+    fn parses_and_navigates_a_real_key_path() {
+        let h = Hive::parse(sample_hive()).expect("regf header parses");
+        assert!(h.is_valid(), "root cell is an nk node");
+        assert_eq!(h.subkey_names(""), vec!["Select".to_string()]);
+        assert_eq!(h.value_u32("Select", "Current"), Some(1));
+        assert_eq!(h.value("Select", "Current"), Some(vec![1, 0, 0, 0]));
+    }
+
+    #[test]
+    fn missing_key_and_value_return_none() {
+        let h = Hive::parse(sample_hive()).unwrap();
+        assert_eq!(h.subkey_names("Nope"), Vec::<String>::new());
+        assert_eq!(h.value("Select", "Absent"), None);
+        assert_eq!(h.value_u32("Absent", "Current"), None);
+        assert!(
+            h.key_class("Select").is_none(),
+            "no class set on the fixture"
+        );
+    }
+}

@@ -3025,4 +3025,55 @@ mod ndjson_tests {
         let first: serde_json::Value = serde_json::from_str(out.lines().next().unwrap()).unwrap();
         assert_eq!(first["type"], "scan.header");
     }
+
+    #[test]
+    fn ndjson_emits_header_then_one_line_per_finding() {
+        use adhammer_core::finding::{mitre, Category, Severity};
+        let mk = |id: &str, sev: Severity| Finding {
+            id: id.into(),
+            title: format!("title {id}"),
+            category: Category::Anomalies,
+            severity: sev,
+            mitre: vec![mitre::CERT_ABUSE],
+            affected: vec!["CN=DC01,DC=corp,DC=local".into()],
+            evidence: Vec::new(),
+            detail: "d".into(),
+            impact: None,
+            remediation: "r".into(),
+            weight_bonus: 0,
+            exchange: Vec::new(),
+        };
+        let findings = vec![
+            mk("A-1", Severity::Critical),
+            mk("A-2", Severity::High),
+            mk("A-3", Severity::Low),
+        ];
+        let r = Report::build(
+            "corp.local",
+            findings,
+            vec![],
+            (5, 8),
+            &RiskConfig::default(),
+        );
+        let lines: Vec<String> = r.to_ndjson().lines().map(str::to_string).collect();
+        // One header line, then exactly one line per finding.
+        assert_eq!(lines.len(), 4, "header + 3 findings");
+
+        let header: serde_json::Value = serde_json::from_str(&lines[0]).unwrap();
+        assert_eq!(header["type"], "scan.header");
+        assert_eq!(header["domain"], "corp.local");
+        assert_eq!(header["total_findings"].as_u64(), Some(3));
+        assert_eq!(header["graph_nodes"].as_u64(), Some(5));
+        assert_eq!(header["graph_edges"].as_u64(), Some(8));
+
+        let ids: Vec<String> = lines[1..]
+            .iter()
+            .map(|line| {
+                let v: serde_json::Value = serde_json::from_str(line).unwrap();
+                assert_eq!(v["type"], "finding");
+                v["finding"]["id"].as_str().unwrap().to_string()
+            })
+            .collect();
+        assert_eq!(ids, ["A-1", "A-2", "A-3"], "findings keep input order");
+    }
 }

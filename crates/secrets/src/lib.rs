@@ -66,3 +66,81 @@ pub fn local_lsa_with_bootkey(
     lsa::dump_with_bootkey(&security, bootkey)
         .ok_or_else(|| "LSA decrypt failed (bad bootkey or unexpected layout)".into())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A buffer that passes `Hive::parse` (regf magic + full base block) but whose root
+    /// cell is not an `nk` node, so `is_valid()` is false — exercises the entry points'
+    /// post-parse validation without crafting a full hive.
+    fn regf_invalid_root() -> Vec<u8> {
+        let mut b = vec![0u8; 0x1000 + 0x40];
+        b[0..4].copy_from_slice(b"regf");
+        // root offset 0 → the cell at the hbin base reads a zero size → invalid cell.
+        b
+    }
+
+    /// `Result::unwrap_err` needs `T: Debug`; `SamAccount` / `LsaDump` intentionally are not
+    /// (they carry secret material). Pull the error string out without a `Debug` bound.
+    fn err_of<T>(r: Result<T, String>) -> String {
+        match r {
+            Ok(_) => panic!("expected Err, got Ok"),
+            Err(e) => e,
+        }
+    }
+
+    #[test]
+    fn local_dump_rejects_bad_system_header() {
+        let err = err_of(local_dump(b"not-a-hive", &regf_invalid_root()));
+        assert!(err.contains("SYSTEM hive: bad regf header"), "{err}");
+    }
+
+    #[test]
+    fn local_dump_rejects_bad_sam_header() {
+        let err = err_of(local_dump(&regf_invalid_root(), b"nope"));
+        assert!(err.contains("SAM hive: bad regf header"), "{err}");
+    }
+
+    #[test]
+    fn local_dump_rejects_non_key_root() {
+        // Both parse, but neither root cell is an `nk` node.
+        let err = err_of(local_dump(&regf_invalid_root(), &regf_invalid_root()));
+        assert!(err.contains("root cell is not a key node"), "{err}");
+    }
+
+    #[test]
+    fn local_dump_with_bootkey_rejects_bad_sam() {
+        let err = err_of(local_dump_with_bootkey(b"xx", &[0u8; 16]));
+        assert!(err.contains("SAM hive: bad regf header"), "{err}");
+    }
+
+    #[test]
+    fn local_dump_with_bootkey_rejects_non_key_root() {
+        let err = err_of(local_dump_with_bootkey(&regf_invalid_root(), &[0u8; 16]));
+        assert!(
+            err.contains("SAM hive root cell is not a key node"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn local_lsa_rejects_bad_headers() {
+        let sys_err = err_of(local_lsa(b"x", &regf_invalid_root()));
+        assert!(
+            sys_err.contains("SYSTEM hive: bad regf header"),
+            "{sys_err}"
+        );
+        let sec_err = err_of(local_lsa(&regf_invalid_root(), b"y"));
+        assert!(
+            sec_err.contains("SECURITY hive: bad regf header"),
+            "{sec_err}"
+        );
+    }
+
+    #[test]
+    fn local_lsa_with_bootkey_rejects_bad_security() {
+        let err = err_of(local_lsa_with_bootkey(b"z", &[0u8; 16]));
+        assert!(err.contains("SECURITY hive: bad regf header"), "{err}");
+    }
+}
