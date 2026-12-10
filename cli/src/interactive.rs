@@ -923,8 +923,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
                 .interact()?;
             let zone = if deep {
                 let z: String = Input::new()
-                    .with_prompt("DNS zone for AXFR (blank to skip)")
-                    .default(s.domain.clone())
+                    .with_prompt(format!("DNS zone for AXFR (blank to skip; e.g. {})", s.domain))
                     .allow_empty(true)
                     .interact_text()?;
                 (!z.trim().is_empty()).then(|| z.trim().to_string())
@@ -1410,8 +1409,10 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
                 fetch_key_and_sid(s, "krbtgt", "krbtgt AES256 key (64 hex)").await?;
             let (user, rid) = prompt_impersonation()?;
             let verify_spn: String = Input::new()
-                .with_prompt("Verify against SPN (empty = skip KDC check)")
-                .default(format!("cifs/{}", s.dc))
+                .with_prompt(format!(
+                    "Verify against SPN (empty = skip KDC check; e.g. cifs/{})",
+                    s.dc
+                ))
                 .allow_empty(true)
                 .interact_text()?;
             let out: String = Input::new()
@@ -1489,8 +1490,7 @@ async fn dispatch(action: &Action, s: &Session) -> Result<()> {
                 .default(format!("cifs/{}", s.dc))
                 .interact_text()?;
             let command: String = Input::new()
-                .with_prompt("Command to run (empty = just prove access)")
-                .default("whoami".to_string())
+                .with_prompt("Command to run (empty = just prove access; e.g. whoami)")
                 .allow_empty(true)
                 .interact_text()?;
             pth(PthArgs {
@@ -2397,5 +2397,38 @@ mod tests {
         assert_eq!(parse_menu_choice("0", 3), None);
         assert_eq!(parse_menu_choice("4", 3), None);
         assert_eq!(parse_menu_choice("abc", 3), None);
+    }
+
+    /// Regression (1.6.2): the wizard migration from `with_initial_text` to
+    /// `default` must NOT leave a non-empty `.default(...)` on prompts that
+    /// advertise "blank/empty = skip". dialoguer returns the default on a blank
+    /// Enter, so a swallowing default defeats skip — the operator who presses
+    /// Enter to skip would silently run AXFR / a KDC check / a command instead.
+    /// Each skip prompt's builder must set `allow_empty(true)` and no `.default(`.
+    #[test]
+    fn skippable_prompts_do_not_adopt_a_default_on_blank() {
+        let src = include_str!("interactive.rs");
+        for marker in [
+            "DNS zone for AXFR (blank to skip",
+            "Verify against SPN (empty = skip KDC check",
+            "Command to run (empty = just prove access",
+        ] {
+            let at = src
+                .find(marker)
+                .unwrap_or_else(|| panic!("skip prompt not found: {marker}"));
+            let rest = &src[at..];
+            let end = rest
+                .find(".interact_text(")
+                .unwrap_or_else(|| panic!("no .interact_text() after: {marker}"));
+            let chain = &rest[..end];
+            assert!(
+                chain.contains(".allow_empty(true)"),
+                "skip prompt must accept empty input: {marker}"
+            );
+            assert!(
+                !chain.contains(".default("),
+                "skip prompt must not set a default (blank Enter would adopt it): {marker}"
+            );
+        }
     }
 }

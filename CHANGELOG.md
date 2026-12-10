@@ -24,6 +24,14 @@ Patch release — bugfix only, no API changes.
   that reads like a code snippet. Replaced with `--allow-plaintext-ldap`,
   matching the outer `fix:` hint. The `cli/src/diag.rs` classifier regression
   test input synced to the new wording.
+- **Wizard optional prompts honor "blank to skip" again.** The migration to
+  `Input::default(...)` above made a blank Enter return the default on three
+  optional prompts that advertise skipping — the AXFR DNS zone, the Golden-ticket
+  verify-SPN, and the Pass-the-Hash command — so pressing Enter silently ran the
+  action instead of skipping it. Those prompts now carry the suggested value in
+  their label and set no default, so a blank Enter skips (leaves the field unset)
+  while `allow_empty(true)` still accepts it. A source-level regression test pins
+  that a "blank = skip" prompt never pairs with a swallowing default.
 
 ## [1.6.1] — 2026-11-19 — LDAP channel binding, NTLM bind, CBT=2 survival
 
