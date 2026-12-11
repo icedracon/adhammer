@@ -114,7 +114,7 @@ rc4         = "0.1"
 aes         = "0.8"
 cbc         = "0.1"
 hex         = "0.4"
-base64      = "0.22"
+base64      = "0.23"
 # 1.5.2 F4b KDBX4 extract — Argon2d for the ONE KDF call needed to unlock a
 # KeePass DB given a KNOWN password; SHA256/SHA512 for the header + block
 # HMAC chain. Brute-forcing the master password is intentionally NOT in-tree
