@@ -3,9 +3,37 @@
 All notable changes to ADhammer are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); this project uses SemVer.
 
-## [1.6.2] — 2026-12-10 — Interactive wizard UX fixes
+## [1.7.0] — 2026-12-11 — AD CS ESC17 + ESC12, wizard UX fixes
 
-Patch release — bugfix only, no API changes.
+Minor release — adds two AD CS escalation vectors (ESC17 detection + attack,
+ESC12 detection + offline forge) on top of the 1.6.2 interactive-wizard fixes.
+Detection now spans ESC1–17 (17/17); the `attack` catalog grows 36 → 38 and
+the CLI method count 76 → 78. No breaking API changes.
+
+### Added
+
+- **ESC17 — enrollee-supplies-subject + Server-Authentication.** Passive LDAP
+  detection in `crates/checks/src/adcs.rs` (`A-Esc17`, same published-template
+  walk as ESC1/ESC9): a template that lets the enrollee supply the subject and
+  carries a Server-Authentication (or any-purpose / no-EKU) EKU with low-priv
+  enrollment and no manager approval. Offensive `attack esc17` builds a
+  dNSName-SAN CSR (`kerberos::csr::build_csr_dns_san`, dNSName `GeneralName [2]`
+  IA5String) and enrolls a server-auth certificate over MS-ICPR, enabling
+  TLS-service impersonation (e.g. WSUS). Auto/guided mode gains an `A-Esc17`
+  validator that drives `attack esc17` when a scan finds an ESC17 template and
+  a CA is known.
+- **ESC12 — shell-on-CA forge surface.** `enum esc` reads the CA `CSP\Provider`
+  over MS-RRP and flags a hardware-KSP-backed CA key (`A-Esc12`, Medium surface
+  finding). Offensive `attack forge` (new `kerberos::forge` module) mints and
+  CA-signs a client-authentication certificate for any principal, offline, from
+  a recovered CA cert + private key — the post-CA-compromise step that chains
+  into `attack unpac` / `attack ptt`. The host-local hardware-auth-key
+  extraction itself remains out of scope.
+- **Interactive + guided wiring.** The wizard gains ESC17 and Forge/ESC12 menu
+  entries with name / mode / proof / write hints; registry-ESC banners across
+  scan / guided / interactive / `enum esc` / `main` now read
+  ESC6/7/10/11/12/16, and the scan `--only`/`--skip` probe filter gains
+  `A-Esc12-registry`.
 
 ### Fixed
 
