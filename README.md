@@ -96,7 +96,7 @@ Use only systems you own or are explicitly authorized to test. Read the
 
 <br />
 
-## What ships in v1.6.2
+## What ships in v1.7.0
 
 Modernizes the tool for **Windows Server 2025 / KB5014754** engagements and
 tightens every operator-visible error path.
@@ -129,6 +129,13 @@ tightens every operator-visible error path.
   instead of appending to it (no more `administratorAdministrator`), and the
   plaintext-LDAP refusal names the `--allow-plaintext-ldap` flag rather than the
   API field.
+- **1.7.0 — AD CS ESC17 + ESC12.** ESC17 (enrollee-supplies-subject
+  Server-Authentication) passive detection and `attack esc17` (dNSName-SAN
+  server-auth cert via MS-ICPR → TLS-service impersonation, e.g. WSUS); ESC12
+  registry detection (`enum esc` flags a hardware-KSP-backed CA key) and
+  `attack forge` (offline, CA-signed cert for any principal from a recovered
+  CA cert + key → chains into `unpac` / `ptt`). Detection now spans ESC1–17;
+  the `attack` catalog grows to 38 verbs.
 
 Full detail: [CHANGELOG.md](CHANGELOG.md).
 
@@ -195,8 +202,8 @@ Wider ecosystem: [icedracon's repositories](https://github.com/icedracon?tab=rep
 
 Ten selected workflows for authorized discovery and configuration review—not
 a usage ranking or a claim that these are the most popular commands. The full
-76-method catalog follows below. Examples were checked against v1.6.0 source;
-they are not new live-validation receipts.
+78-method catalog follows below. Most examples were checked against v1.6.0
+source; they are not new live-validation receipts.
 
 Replace `example.test` hosts and account names only within your approved scope.
 Use a trusted LDAPS certificate, protect `audit-password.txt`, and keep collected
@@ -305,7 +312,7 @@ or stale objects can affect the result; validate the inventory with its owners.
 
 ## CLI methods (78)
 
-The 76-method catalog is retained below. Its lab values are examples,
+The 78-method catalog is retained below. Its lab values are examples,
 not approved targets; `.local` names can resolve in real environments. Do not
 paste these commands unchanged. Review scope, impact, and the validation ledger
 first; `--insecure` disables certificate verification and is not a production
@@ -464,7 +471,7 @@ default. Full help on any verb:
 | `kerb trust-dump` | Enumerate cross-forest trusts | `adhammer kerb trust-dump --url ldaps://dc.corp.local:636 --user Administrator --password @file:./pw --insecure` |
 | `creds gpp-decrypt` | MS14-025 cpassword → plaintext | `adhammer creds gpp-decrypt 'edBSHOwhZLTjt/QS9FeIcJ83mjWA98gw9guKOhJOdcqh...'` |
 | `creds kdbx-extract` | KDBX4 decrypt with known master password | `adhammer creds kdbx-extract --file vault.kdbx --password @file:./master.pw` |
-| `check adcs` | ESC1–16 template & CA posture | `adhammer check adcs --url ldaps://dc.corp.local:636 --user Administrator --password @file:./pw --insecure` |
+| `check adcs` | ESC1–17 template & CA posture | `adhammer check adcs --url ldaps://dc.corp.local:636 --user Administrator --password @file:./pw --insecure` |
 | `check wdigest` | UseLogonCredential registry check | `adhammer check wdigest --host target.corp.local --domain corp.local --user Administrator --password @file:./pw` |
 | `ldap auth` | Cert-based LDAPS bind (SASL EXTERNAL) | `adhammer ldap auth --host dc.corp.local --port 636 --pfx admin.pfx --pfx-password @file:./pfxpw` |
 | `lsa lsass-parse` | Offline minidump reader | `adhammer lsa lsass-parse ./lsass.dmp` |
