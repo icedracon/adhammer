@@ -12,6 +12,8 @@
 //! - **ESC10** — DC `Kdc\StrongCertificateBindingEnforcement` < 2 → weak Kerberos cert mapping.
 //! - **ESC11** — CA `InterfaceFlags` lacks `IF_ENFORCEENCRYPTICERTREQUEST` → ICPR accepts
 //!   unencrypted requests (relayable).
+//! - **ESC12** — CA `CSP\Provider` is a YubiHSM2 key-storage provider → the signing key is
+//!   HSM-held and a shell on the CA host can abuse it to forge certs (surface finding).
 //! - **ESC16** — CA `DisableExtensionList` contains the szOID_NTDS_CA_SECURITY_EXT → the SID
 //!   security extension is globally disabled.
 //!
@@ -74,6 +76,29 @@ pub fn esc16(disable_extension_list: &str) -> Option<EscHit> {
                  Remediation: remove the OID from DisableExtensionList and enforce strong mapping."
             ),
         })
+}
+
+/// ESC12: the CA's signing key is held in a YubiHSM2 via its key-storage provider. This is a
+/// *shell-on-CA* escalation surface, not a remotely-exploitable template flaw: an operator with
+/// even a low-privileged shell on the CA host can recover the YubiHSM authentication key (stored
+/// so the CA can use the HSM unattended) and have the HSM sign a certificate for any principal.
+/// `ksp_provider` is the CA `CSP\Provider` REG_SZ (e.g. "YubiHSM Key Storage Provider").
+pub fn esc12(ksp_provider: &str) -> Option<EscHit> {
+    let p = ksp_provider.to_ascii_lowercase();
+    (p.contains("yubihsm") || p.contains("yubico")).then(|| EscHit {
+        id: "A-Esc12",
+        title: "ESC12: CA signing key is YubiHSM2-backed (shell-on-CA escalation surface)",
+        detail: format!(
+            "CA CSP\\Provider = \"{ksp_provider}\" — the CA private key lives in a YubiHSM2. An \
+             operator who lands any shell on the CA host can read the YubiHSM authentication key \
+             (kept available for unattended CA operation) and make the HSM sign a cert for an \
+             arbitrary principal (→ forge a Domain Admin cert → full domain compromise). This is a \
+             host-compromise precondition, not a directory-enrollment flaw, so it cannot be \
+             exploited remotely from AD. Remediation: tightly restrict and monitor interactive/admin \
+             logon on the CA; keep the YubiHSM auth key out of reach of low-privileged processes; \
+             keep YubiHSM2 firmware and client software patched."
+        ),
+    })
 }
 
 /// ESC10: DC `StrongCertificateBindingEnforcement`. 2 = Full (enforced), 1 = Compatibility,
@@ -204,6 +229,8 @@ impl EscHit {
             severity: match self.id {
                 "A-Esc6" | "A-Esc7" => adhammer_core::finding::Severity::Critical,
                 "A-Esc10" | "A-Esc11" | "A-Esc16" => adhammer_core::finding::Severity::High,
+                // ESC12 is a precondition (needs host shell), not a remote exploit → Medium.
+                "A-Esc12" => adhammer_core::finding::Severity::Medium,
                 _ => adhammer_core::finding::Severity::High,
             },
             mitre: vec![adhammer_core::finding::mitre::CERT_ABUSE],
@@ -217,6 +244,7 @@ impl EscHit {
                 "A-Esc10" => "DC certificate mapping is weak (StrongCertificateBindingEnforcement != 2). A certificate with weak SAN mapping (paired with ESC9 / ESC14) impersonates the mapped account via PKINIT.".into(),
                 "A-Esc11" => "ICPR (the certificate-enrollment RPC) is exposed without RPC_C_AUTHN_LEVEL_PKT_PRIVACY. An attacker who relays the RPC can inject or modify requests and receive certificates as arbitrary principals.".into(),
                 "A-Esc16" => "The certificate Security Extension (szOID_NTDS_CA_SECURITY_EXT) is globally disabled. Every issued certificate lacks the SID binding — weak-mapping impersonation (ESC9 / ESC14) works domain-wide.".into(),
+                "A-Esc12" => "The CA signing key is YubiHSM2-backed. Any shell on the CA host recovers the stored HSM auth key and signs a certificate for an arbitrary principal — forge a Domain Admin cert without the CA key ever leaving the HSM. Escalation surface, gated on host access.".into(),
                 _ => "CA-side ESC registry misconfiguration — issued certificates or the enrollment RPC lack the hardening the ESC class covers, enabling downstream impersonation or CA takeover.".into(),
             }),
             remediation: String::new(),
@@ -308,5 +336,22 @@ mod tests {
         assert!(esc10(0).is_some());
         assert!(esc10(1).is_some());
         assert!(esc10(2).is_none());
+    }
+
+    #[test]
+    fn esc12_flags_yubihsm_provider_only() {
+        assert!(esc12("YubiHSM Key Storage Provider").is_some());
+        assert!(esc12("yubihsm key storage provider").is_some());
+        assert!(esc12("Yubico PIV Provider").is_some());
+        assert!(esc12("Microsoft Software Key Storage Provider").is_none());
+        assert!(esc12("Microsoft Platform Crypto Provider").is_none());
+        assert!(esc12("").is_none());
+        // Medium severity + the YubiHSM wording survive into the Finding.
+        let f = esc12("YubiHSM Key Storage Provider")
+            .unwrap()
+            .into_finding();
+        assert_eq!(f.id, "A-Esc12");
+        assert_eq!(f.severity, adhammer_core::finding::Severity::Medium);
+        assert!(f.detail.contains("YubiHSM2"));
     }
 }

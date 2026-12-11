@@ -1,4 +1,4 @@
-//! Registry-only AD CS ESC checks (ESC6/10/11/16) over MS-RRP subcommand.
+//! Registry-only AD CS ESC checks (ESC6/7/10/11/12/16) over MS-RRP subcommand.
 //!
 //! **Naming note:** this module (`crate::enums::esc_registry`) hosts the
 //! `enum esc` subcommand handler. It shares its base name with the older
@@ -21,11 +21,11 @@ pub(crate) struct EscArgs {
     pub ca: String,
 }
 
-/// Registry-only AD CS ESC checks (ESC6/10/11/16) over MS-RRP: authenticate over SMB, open
+/// Registry-only AD CS ESC checks (ESC6/7/10/11/12/16) over MS-RRP: authenticate over SMB, open
 /// `\winreg`, read the CA/DC registry values, and decide each ESC. Needs the target's Remote
 /// Registry service reachable.
 pub(crate) async fn esc_registry_scan(a: EscArgs) -> Result<()> {
-    use crate::esc_registry::{esc10, esc11, esc16, esc6, esc7};
+    use crate::esc_registry::{esc10, esc11, esc12, esc16, esc6, esc7};
     use dcerpc::rrp::RegistryClient;
     use smb2_client::SmbClient;
 
@@ -52,7 +52,7 @@ pub(crate) async fn esc_registry_scan(a: EscArgs) -> Result<()> {
                 "\\winreg unreachable on {} — the Remote Registry service is stopped or \
                  disabled (STATUS_ILLEGAL_FUNCTION 0xC00000AC). Start it on the CA host \
                  (`Set-Service RemoteRegistry -StartupType Automatic; Start-Service RemoteRegistry`) \
-                 then rerun. ESC1/2/3/4/9/13 don't need this — only ESC6/10/11/16 read \
+                 then rerun. ESC1/2/3/4/9/13 don't need this — only ESC6/7/10/11/12/16 read \
                  registry state.",
                 a.auth.host
             )
@@ -100,6 +100,11 @@ pub(crate) async fn esc_registry_scan(a: EscArgs) -> Result<()> {
     if let Ok(v) = reg.read_value(&ca, "Security").await {
         hits.extend(esc7(&v.data));
     }
+    // ESC12 — `<CA>\CSP\Provider` names the key-storage provider; a YubiHSM2 KSP is a shell-on-CA
+    // forge surface.
+    if let Ok(v) = reg.read_value(&format!("{ca}\\CSP"), "Provider").await {
+        hits.extend(esc12(&v.as_string()));
+    }
     // ESC10 lives on the DC's Kdc key and only applies to a DC. Confirm DC-ness via NTDS first so an
     // absent value on a CA-only host isn't mis-flagged; on a real DC, an absent value is NOT
     // automatically safe (weak default on 2016–2022), so flag it with that caveat.
@@ -134,7 +139,7 @@ pub(crate) async fn esc_registry_scan(a: EscArgs) -> Result<()> {
     }
 
     if hits.is_empty() {
-        ui::ok("no registry-based ESC (ESC6/10/11/16) exposure found");
+        ui::ok("no registry-based ESC (ESC6/7/10/11/12/16) exposure found");
     } else {
         for h in &hits {
             ui::warn(&format!("{} — {}", h.id, h.title));

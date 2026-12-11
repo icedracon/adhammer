@@ -275,7 +275,7 @@ enum EnumCmd {
     Dns(enums::dns::DnsArgs),
     /// Enumerate enterprise CAs and probe each for ESC8 web-enrollment exposure.
     Adcs(enums::dns::DnsArgs),
-    /// Registry-only AD CS ESC checks (ESC6/10/11/16) over MS-RRP — needs Remote Registry.
+    /// Registry-only AD CS ESC checks (ESC6/7/10/11/12/16) over MS-RRP — needs Remote Registry.
     Esc(enums::esc_registry::EscArgs),
     /// DC posture over MS-RRP + pipes: LDAP signing / channel binding + Spooler (relay/coercion enablers).
     Posture(enums::posture::PostureArgs),
@@ -457,6 +457,12 @@ enum AttackCmd {
     Badsuccessor(attacks::badsuccessor::BadsuccessorArgs),
     /// ESC4 — write a certificate template's attributes to make it ESC1-vulnerable.
     Esc4(attacks::esc4::Esc4Args),
+    /// AD CS ESC17 — enroll a server-auth cert with an attacker-chosen dNSName SAN on an
+    /// enrollee-supplies-subject Server-Authentication template (TLS-service impersonation, e.g. WSUS).
+    Esc17(attacks::esc17::Esc17Args),
+    /// AD CS ESC12 — offline cert forge: given a recovered CA cert + key, mint a client-auth cert
+    /// for any principal (certipy-forge equivalent; feeds `attack unpac` / `attack ptt`).
+    Forge(attacks::forge::ForgeArgs),
     /// Shadow Credentials — thin alias over `attack abuse --action add-keycred` / `pkinit`.
     Shadowcred(attacks::shadowcred::ShadowcredArgs),
     /// DCShadow — default: enumerate DCSync-capable principals. `--prep <name>` registers a rogue
@@ -1041,6 +1047,8 @@ fn cmd_label(cmd: &Command) -> &'static str {
             AttackCmd::Laps(_) => "attack laps",
             AttackCmd::Winrm(_) => "attack winrm",
             AttackCmd::Esc1(_) => "attack esc1",
+            AttackCmd::Esc17(_) => "attack esc17",
+            AttackCmd::Forge(_) => "attack forge",
             AttackCmd::IcprEsc1(_) => "attack icpr-esc1",
             AttackCmd::Golden(_) => "attack golden",
             AttackCmd::Diamond(_) => "attack diamond",
@@ -1156,6 +1164,8 @@ async fn dispatch(cmd: Command) -> Result<()> {
         Command::Attack(AttackCmd::Laps(a)) => attacks::laps::laps(a).await,
         Command::Attack(AttackCmd::Winrm(a)) => attacks::winrm_exec::winrm_exec(a).await,
         Command::Attack(AttackCmd::Esc1(a)) => attacks::esc1::esc1(a).await,
+        Command::Attack(AttackCmd::Esc17(a)) => attacks::esc17::esc17(a).await,
+        Command::Attack(AttackCmd::Forge(a)) => attacks::forge::forge(a).await,
         Command::Attack(AttackCmd::IcprEsc1(a)) => attacks::icpr_esc1::icpr_esc1(a).await,
         Command::Attack(AttackCmd::Golden(a)) => attacks::golden::golden(a).await,
         Command::Attack(AttackCmd::Diamond(a)) => attacks::diamond::diamond(a).await,
@@ -1913,6 +1923,8 @@ fn _attack_cmd_variant_count_check(cmd: &AttackCmd) -> usize {
         AttackCmd::Laps(_) => 1,
         AttackCmd::Winrm(_) => 1,
         AttackCmd::Esc1(_) => 1,
+        AttackCmd::Esc17(_) => 1,
+        AttackCmd::Forge(_) => 1,
         AttackCmd::IcprEsc1(_) => 1,
         AttackCmd::Golden(_) => 1,
         AttackCmd::Diamond(_) => 1,
@@ -1943,8 +1955,8 @@ mod readme_drift_tests {
     /// README.md.
     #[test]
     fn readme_attack_count_matches_wired_variants() {
-        const ATTACK_CMD_VARIANT_COUNT: usize = 36;
-        const CLI_METHODS_TOTAL: usize = 76; // 7 top-level + 1 setup + 22 enum + 36 attack + 4 kerb + 2 creds + 2 check + 1 ldap + 1 lsa
+        const ATTACK_CMD_VARIANT_COUNT: usize = 38;
+        const CLI_METHODS_TOTAL: usize = 78; // 7 top-level + 1 setup + 22 enum + 38 attack + 4 kerb + 2 creds + 2 check + 1 ldap + 1 lsa
 
         let readme = include_str!("../../README.md");
         assert!(

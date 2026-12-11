@@ -29,6 +29,7 @@ use picky_krb::data_types::{KerberosTime, PrincipalName};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 pub mod csr;
+pub mod forge;
 pub mod gss;
 pub mod pac;
 pub mod pkinit;
