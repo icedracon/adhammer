@@ -144,6 +144,9 @@ fn asktgt_returns_ccache() {
         return;
     }
     let out = std::env::temp_dir().join("adh_asktgt.ccache");
+    // Clear any prior ccache (same filename as the integration suite); the tool
+    // refuses to overwrite attack evidence, so a leftover would fail the write.
+    let _ = std::fs::remove_file(&out);
     let Some(o) = run(&[
         "attack",
         "asktgt",

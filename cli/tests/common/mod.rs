@@ -31,7 +31,10 @@ pub fn user() -> String {
 }
 
 pub fn pass() -> String {
-    env("ADH_PASS").unwrap_or_default()
+    // The binary refuses a literal `--password` (1.4.9 SEC hardening, AH-001..007);
+    // pass the env-reference form so adhammer reads ADH_PASS itself and the secret
+    // never appears on argv. The runner sets ADH_PASS alongside ADH_DC.
+    "env:ADH_PASS".to_string()
 }
 
 pub fn realm() -> String {
