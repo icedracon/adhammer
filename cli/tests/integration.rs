@@ -190,6 +190,9 @@ fn gmsa_read_returns_nt_hash() {
         "--insecure",
         "--target",
         &target,
+        // attack verbs default to the JSON envelope since 1.6.x; this test parses
+        // the secretsdump text line, so force the human format.
+        "--text",
     ]) else {
         return;
     };
