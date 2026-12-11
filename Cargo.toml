@@ -33,7 +33,7 @@ repository = "https://github.com/icedracon/adhammer"
 # system-lib requirement (libclang / libkrb5-dev); `nogssapi` forces
 # ldap3/tls-rustls-ring, which coexists with (but is not the same as)
 # adhammer's default AWS-LC provider — see docs/PLAN_1.5.2.md landmines.
-rusthound-ce = { version = "=2.5.13", default-features = false, features = ["nogssapi"] }
+rusthound-ce = { version = "=2.5.14", default-features = false, features = ["nogssapi"] }
 # WS-FOUNDATION-INTEGRATE (1.4.10 foundation, capability in 1.5.0) —
 # CIDR + IP-address types for EngagementScope. Small (2 deps, no
 # transitive network stack), widely audited. No DNS resolver dep:
