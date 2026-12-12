@@ -3,6 +3,30 @@
 All notable changes to ADhammer are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); this project uses SemVer.
 
+## [1.6.2] — Debian packaging for Kali Linux
+
+Why this release matters: adhammer can now be built as a Debian package
+straight from a tagged release, which Kali Linux asks for before it adds a
+new tool. No new features in the binary.
+
+### Added
+
+- **`debian/` directory.** `dpkg-buildpackage -b -us -uc` builds an
+  `adhammer` .deb with the binary, a man page (`adhammer man`) and
+  bash/zsh/fish completions (`adhammer completions <shell>`). The build uses
+  `cargo build --release --locked` with default features (rustls with
+  bundled AWS-LC, no runtime OpenSSL); cmake and clang are build-only
+  dependencies. See `debian/README.source`.
+
+### Changed
+
+- **Dependencies.** argon2 0.6, base64 0.23, clap_mangen 0.3 and a group of
+  14 patch-level crate updates (#34, #36, #39, #43).
+- **CI.** Pinned action bumps: deploy-pages 5.0.1, action-gh-release 3.0.4,
+  setup-python 7.1.0, upload-artifact 7.0.2 (#23, #30, #32, #33).
+- **Docs and site.** README describes the v1.6.1 features and the shipped
+  Sigma rules; the project site got its redesign.
+
 ## [1.6.1] — 2026-11-19 — LDAP channel binding, NTLM bind, CBT=2 survival
 
 Why this release matters: adhammer 1.6.0 could not bind against Active
