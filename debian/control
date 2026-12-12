@@ -1,0 +1,35 @@
+Source: adhammer
+Section: net
+Priority: optional
+Maintainer: icedracon <adhammer@icedracon.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ ca-certificates,
+ cargo,
+ rustc (>= 1.88),
+ cmake,
+ clang,
+Standards-Version: 4.7.2
+Homepage: https://github.com/icedracon/adhammer
+Vcs-Browser: https://github.com/icedracon/adhammer
+Vcs-Git: https://github.com/icedracon/adhammer.git
+Rules-Requires-Root: no
+
+Package: adhammer
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: Active Directory security assessment toolkit written in Rust
+ ADhammer collects Active Directory data over LDAP, builds a control-path
+ graph and runs scored security checks (Kerberos delegation, roastable
+ accounts, AD CS ESC1-ESC16 templates and CA settings, dangerous ACEs,
+ GPO/SYSVOL secrets, DCSync rights and more). Findings are tagged with
+ MITRE ATT&CK techniques and written as HTML, Markdown or JSON reports,
+ with baseline diffing between scans and BloodHound-CE compatible export.
+ .
+ It also ships operator verbs for authorized engagements (Kerberos
+ roasting and ticket work, AD CS abuse, coercion and relay helpers,
+ DCSync and secretsdump-style extraction) on top of a from-scratch
+ DCE/RPC, NTLM, SMB2 and Kerberos stack. It is a single static-style
+ binary with rustls TLS: no Python runtime and no system OpenSSL needed.

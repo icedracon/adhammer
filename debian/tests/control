@@ -1,0 +1,2 @@
+Test-Command: adhammer --version && adhammer --help && adhammer gaps --help
+Restrictions: superficial

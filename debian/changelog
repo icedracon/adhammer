@@ -1,0 +1,6 @@
+adhammer (1.6.2-0kali1) UNRELEASED; urgency=medium
+
+  * Initial packaging (upstream debian/ directory for the Kali Linux
+    New Tool Request).
+
+ -- icedracon <adhammer@icedracon.com>  Sat, 12 Dec 2026 12:00:00 +0400
