@@ -1,0 +1,20 @@
+adhammer for Debian / Kali
+==========================
+
+adhammer is a Rust workspace. Its crate dependencies are pinned by the
+upstream Cargo.lock and are fetched from crates.io during the build
+(`cargo build --release --locked`), the same way Kali builds other Rust
+tools such as rustscan. CARGO_HOME is kept under debian/cargo-home so
+nothing outside the build tree is touched.
+
+For an offline build, run `cargo vendor` in the source tree first and
+point cargo at the vendor/ directory with a .cargo/config.toml
+[source] replacement; the rules file needs no other change.
+
+The default feature set is used: rustls with the bundled AWS-LC
+provider (so the build needs cmake and clang for aws-lc-sys, but the
+binary has no runtime OpenSSL dependency) and NTLM bind support.
+
+The man page and the bash, zsh and fish completions are generated at
+build time by the binary itself (`adhammer man`,
+`adhammer completions <shell>`).

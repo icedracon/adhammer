@@ -119,3 +119,13 @@ gpp_dump*.txt
 graphify-out/
 
 demos/.scrub-terms-local
+
+# Debian packaging build output (dpkg-buildpackage)
+debian/.debhelper/
+debian/adhammer/
+debian/cargo-home/
+debian/generated/
+debian/tmp-home/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars

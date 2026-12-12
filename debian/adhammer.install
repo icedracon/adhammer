@@ -1,0 +1,4 @@
+target/release/adhammer usr/bin/
+debian/generated/adhammer usr/share/bash-completion/completions/
+debian/generated/_adhammer usr/share/zsh/vendor-completions/
+debian/generated/adhammer.fish usr/share/fish/vendor_completions.d/
