@@ -10,7 +10,7 @@ MSRV drift) + the existing `msrv` job in `.github/workflows/ci.yml`.
 The single source of truth for the currently supported MSRV is
 `[workspace.package].rust-version` in the root `Cargo.toml`.
 
-<!-- MSRV-BASELINE:1.88 -->
+<!-- MSRV-BASELINE:1.89 -->
 
 The comment above is the enforcement anchor. `scripts/check_msrv_baseline.py`
 reads both values and fails if they disagree. Any commit that moves MSRV
@@ -57,6 +57,7 @@ user-visible compatibility decision with its own rationale and test.
 | 1.4.x | → 1.87 | `let ... else` stabilisation used across the parser layer | (recorded in prior CHANGELOG) |
 | 1.4.10 | → 1.88 | Aligning with `windows-sys 0.60` + `smb2-client 0.2.x` toolchain baseline | 1.4.10 CHANGELOG |
 | 1.5.0 | (unchanged, 1.88) | No new MSRV requirement introduced in the 1.5.0 workstreams | — |
+| 1.6.3 | → 1.89 | `aes` 0.9 (`cipher` 0.5 generation, #35) requires rustc 1.89; `cbc` 0.2 AES-CBC moves with it | #50 |
 
 ## What is NOT covered
 

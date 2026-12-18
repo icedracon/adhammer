@@ -6,7 +6,7 @@ Build-Depends:
  debhelper-compat (= 13),
  ca-certificates,
  cargo,
- rustc (>= 1.88),
+ rustc (>= 1.89),
  cmake,
  clang,
 Standards-Version: 4.7.2
