@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://crates.io/crates/adhammer-collector"><img src="https://img.shields.io/crates/v/adhammer-collector?color=2ea8ff&style=flat-square" alt="crates.io"/></a>
   <a href="https://docs.rs/adhammer-collector"><img src="https://img.shields.io/docsrs/adhammer-collector?color=2ea8ff&style=flat-square" alt="docs.rs"/></a>
-  <img src="https://img.shields.io/badge/MSRV-1.88-2ea8ff?style=flat-square" alt="MSRV 1.88"/>
+  <img src="https://img.shields.io/badge/MSRV-1.89-2ea8ff?style=flat-square" alt="MSRV 1.89"/>
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea8ff?style=flat-square" alt="License: MIT"/></a>
 </p>
 

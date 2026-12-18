@@ -530,7 +530,7 @@ pub(crate) fn extract(
 
     let plaintext_body = match header.cipher_uuid {
         CIPHER_UUID_AES256_CBC => {
-            use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
+            use aes::cipher::{block_padding::Pkcs7, BlockModeDecrypt, KeyIvInit};
             type Aes256CbcDec = cbc::Decryptor<aes::Aes256>;
             if header.encryption_iv.len() != 16 {
                 bail!(
@@ -541,7 +541,7 @@ pub(crate) fn extract(
             let dec = Aes256CbcDec::new_from_slices(&enc_key, &header.encryption_iv)
                 .map_err(|e| anyhow::anyhow!("AES256 init: {e}"))?;
             let mut ct = ciphertext.clone();
-            dec.decrypt_padded_mut::<Pkcs7>(&mut ct)
+            dec.decrypt_padded::<Pkcs7>(&mut ct)
                 .map_err(|e| anyhow::anyhow!("AES256-CBC unpadding: {e}"))?
                 .to_vec()
         }
@@ -553,8 +553,8 @@ pub(crate) fn extract(
                     header.encryption_iv.len()
                 );
             }
-            let mut c =
-                chacha20::ChaCha20::new((&enc_key).into(), header.encryption_iv.as_slice().into());
+            let mut c = chacha20::ChaCha20::new_from_slices(&enc_key, &header.encryption_iv)
+                .map_err(|e| anyhow::anyhow!("ChaCha20 init: {e}"))?;
             let mut buf = ciphertext.clone();
             c.apply_keystream(&mut buf);
             buf
@@ -669,43 +669,40 @@ fn walk_kdbx_xml(xml: &[u8], inner_cipher: &mut chacha20::ChaCha20) -> Result<Ve
             .map_err(|e| anyhow::anyhow!("kdbx xml: {e}"))?
         {
             Event::Start(e) => match e.name().as_ref() {
-                b"Entry" => stack.push(KdbxEntry::default()),
-                b"String" if !stack.is_empty() => {
+                "Entry" => stack.push(KdbxEntry::default()),
+                "String" if !stack.is_empty() => {
                     in_string = true;
                     cur_key.clear();
                     cur_value.clear();
                     value_protected = false;
                 }
-                b"Key" if in_string => in_key = true,
-                b"Value" if in_string => {
+                "Key" if in_string => in_key = true,
+                "Value" if in_string => {
                     in_value = true;
                     value_protected = e
                         .attributes()
                         .flatten()
-                        .any(|a| a.key.as_ref() == b"Protected" && a.value.as_ref() == b"True");
+                        .any(|a| a.key.as_ref() == "Protected" && a.value.as_ref() == "True");
                 }
                 _ => {}
             },
             Event::Empty(e) => {
                 // Self-closing tags like <Value Protected="True" /> — treat as empty value
-                if in_string && e.name().as_ref() == b"Value" {
+                if in_string && e.name().as_ref() == "Value" {
                     let prot = e
                         .attributes()
                         .flatten()
-                        .any(|a| a.key.as_ref() == b"Protected" && a.value.as_ref() == b"True");
+                        .any(|a| a.key.as_ref() == "Protected" && a.value.as_ref() == "True");
                     if prot {
                         // Protected empty is still a stream consumer of 0 bytes → skip.
                     }
                 }
             }
             Event::Text(t) => {
-                // quick-xml 0.41 emits entity refs (`&amp;`) as separate
+                // quick-xml 0.42 emits entity refs (`&amp;`) as separate
                 // `GeneralRef` events, so text segments carry no entities — just
                 // charset-decode them.
-                let text = t
-                    .decode()
-                    .map_err(|e| anyhow::anyhow!("kdbx xml text decode: {e}"))?
-                    .into_owned();
+                let text = t.into_inner().into_owned();
                 if in_key {
                     cur_key.push_str(&text);
                 } else if in_value {
@@ -716,9 +713,7 @@ fn walk_kdbx_xml(xml: &[u8], inner_cipher: &mut chacha20::ChaCha20) -> Result<Ve
                 // Resolve an entity reference (`&amp;`, `&#38;`, …) and append it
                 // to the field currently being built.
                 if in_key || in_value {
-                    let name = r
-                        .decode()
-                        .map_err(|e| anyhow::anyhow!("kdbx xml ref decode: {e}"))?;
+                    let name = r.into_inner();
                     let resolved = quick_xml::escape::unescape(&format!("&{name};"))
                         .map_err(|e| anyhow::anyhow!("kdbx xml entity &{name};: {e}"))?
                         .into_owned();
@@ -730,7 +725,7 @@ fn walk_kdbx_xml(xml: &[u8], inner_cipher: &mut chacha20::ChaCha20) -> Result<Ve
                 }
             }
             Event::End(e) => match e.name().as_ref() {
-                b"Entry" => {
+                "Entry" => {
                     if let Some(done) = stack.pop() {
                         // Emit only top-level entries; discard history versions.
                         if stack.is_empty() {
@@ -738,7 +733,7 @@ fn walk_kdbx_xml(xml: &[u8], inner_cipher: &mut chacha20::ChaCha20) -> Result<Ve
                         }
                     }
                 }
-                b"String" => {
+                "String" => {
                     if in_string {
                         // Unmask protected values.
                         let final_val = if value_protected && !cur_value.is_empty() {
@@ -769,8 +764,8 @@ fn walk_kdbx_xml(xml: &[u8], inner_cipher: &mut chacha20::ChaCha20) -> Result<Ve
                     cur_value.clear();
                     value_protected = false;
                 }
-                b"Key" => in_key = false,
-                b"Value" => in_value = false,
+                "Key" => in_key = false,
+                "Value" => in_value = false,
                 _ => {}
             },
             Event::Eof => break,

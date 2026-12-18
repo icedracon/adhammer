@@ -25,12 +25,12 @@ dependencies = [
  "adhammer-report",
  "adhammer-secrets",
  "adhammer-sysvol",
- "aes 0.8.4",
+ "aes 0.9.3",
  "anyhow",
  "argon2",
  "base64 0.23.1",
- "cbc 0.1.2",
- "chacha20 0.9.1",
+ "cbc 0.2.1",
+ "chacha20",
  "clap",
  "clap_complete",
  "clap_mangen",
@@ -52,7 +52,7 @@ dependencies = [
  "ntds-parse",
  "ntlmssp",
  "p12",
- "quick-xml 0.41.0",
+ "quick-xml 0.42.0",
  "rand 0.8.8",
  "rsa",
  "rustls",
@@ -152,7 +152,7 @@ dependencies = [
  "rand 0.8.8",
  "rsa",
  "serde",
- "sha1 0.10.7",
+ "sha1 0.11.0",
  "sha2 0.10.9",
  "smb2-client",
  "tokio",
@@ -205,13 +205,13 @@ dependencies = [
 name = "adhammer-secrets"
 version = "1.6.2"
 dependencies = [
- "aes 0.8.4",
- "cbc 0.1.2",
+ "aes 0.9.3",
+ "cbc 0.2.1",
  "dcerpc",
- "des 0.8.1",
+ "des 0.9.0",
  "hex",
  "md-5",
- "rc4",
+ "rc4 0.2.0",
  "sha2 0.10.9",
 ]
 
@@ -220,10 +220,10 @@ name = "adhammer-sysvol"
 version = "1.6.2"
 dependencies = [
  "adhammer-core",
- "aes 0.8.4",
+ "aes 0.9.3",
  "anyhow",
  "base64 0.23.1",
- "cbc 0.1.2",
+ "cbc 0.2.1",
  "tracing",
 ]
 
@@ -742,22 +742,12 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "chacha20"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3613f74bd2eac03dad61bd53dbe620703d4371614fe0bc3b9f04dd36fe4e818"
-dependencies = [
- "cfg-if",
- "cipher 0.4.4",
- "cpufeatures 0.2.17",
-]
-
-[[package]]
-name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
 dependencies = [
  "cfg-if",
+ "cipher 0.5.2",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
 ]
@@ -2639,7 +2629,7 @@ dependencies = [
  "cipher 0.4.4",
  "des 0.8.1",
  "md-5",
- "rc4",
+ "rc4 0.1.0",
  "sha2 0.10.9",
 ]
 
@@ -3325,9 +3315,9 @@ dependencies = [
 
 [[package]]
 name = "quick-xml"
-version = "0.41.0"
+version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
 dependencies = [
  "memchr",
 ]
@@ -3420,7 +3410,7 @@ version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c7f5fa3a058cd35567ef9bfa5e75732bee0f9e4c55fa90477bef2dfcdbc4be80"
 dependencies = [
- "chacha20 0.10.2",
+ "chacha20",
  "getrandom 0.4.3",
  "rand_core 0.10.1",
 ]
@@ -3504,6 +3494,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0f1256e23efe6097f27aa82d6ca6889361c001586ae0f6917cbad072f05eb275"
 dependencies = [
  "cipher 0.4.4",
+]
+
+[[package]]
+name = "rc4"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "840038b674daa9f7a7957440d937951d15c0143c056e631e529141fd780e0c92"
+dependencies = [
+ "cipher 0.5.2",
 ]
 
 [[package]]
