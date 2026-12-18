@@ -88,8 +88,7 @@ adhammer scan --help
 adhammer doctor --domain corp.local --dc dc.corp.local
 ```
 
-Use only systems you own or are explicitly authorized to test. Read the
-[security policy](SECURITY.md), [validation ledger](docs/VALIDATION.md), and
+Read the [security policy](SECURITY.md), [validation ledger](docs/VALIDATION.md), and
 [release notes](CHANGELOG.md) before an engagement.
 
 </details>
@@ -323,7 +322,7 @@ default. Full help on any verb:
 | `enum net` | Network sweep of AD-relevant ports | `adhammer enum net --targets 192.0.2.0/24` |
 | `enum dns` | LDAP-integrated DNS zones dump | `adhammer enum dns --url ldaps://dc.corp.local:636 --user Administrator --password @file:./pw --insecure` |
 | `enum adcs` | AD CS templates + CAs inventory | `adhammer enum adcs --url ldaps://dc.corp.local:636 --user Administrator --password @file:./pw --insecure` |
-| `enum esc` | ESC1–ESC16 template abuse classifier | `adhammer enum esc --host dc.corp.local --domain corp.local --user Administrator --password @file:./pw --ca CORP-CA` |
+| `enum esc` | Read CA registry settings | `adhammer enum esc --help` |
 | `enum posture` | DC posture: SMB signing / channel binding / LDAP integrity | `adhammer enum posture --host dc.corp.local --domain corp.local --user Administrator --password @file:./pw` |
 | `enum sessions` | Logon sessions over NetSessionEnum | `adhammer enum sessions --host dc.corp.local --domain corp.local --user Administrator --password @file:./pw` |
 | `enum wkssvc` | WKSSVC transports + WKS info | `adhammer enum wkssvc --host dc.corp.local --domain corp.local --user Administrator --password @file:./pw` |
@@ -451,7 +450,7 @@ default. Full help on any verb:
 | `kerb trust-dump` | Enumerate cross-forest trusts | `adhammer kerb trust-dump --url ldaps://dc.corp.local:636 --user Administrator --password @file:./pw --insecure` |
 | `creds gpp-decrypt` | MS14-025 cpassword → plaintext | `adhammer creds gpp-decrypt 'edBSHOwhZLTjt/QS9FeIcJ83mjWA98gw9guKOhJOdcqh...'` |
 | `creds kdbx-extract` | KDBX4 decrypt with known master password | `adhammer creds kdbx-extract --file vault.kdbx --password @file:./master.pw` |
-| `check adcs` | ESC1–16 template & CA posture | `adhammer check adcs --url ldaps://dc.corp.local:636 --user Administrator --password @file:./pw --insecure` |
+| `check adcs` | Review certificate template configuration | `adhammer check adcs --help` |
 | `check wdigest` | UseLogonCredential registry check | `adhammer check wdigest --host target.corp.local --domain corp.local --user Administrator --password @file:./pw` |
 | `ldap auth` | Cert-based LDAPS bind (SASL EXTERNAL) | `adhammer ldap auth --host dc.corp.local --port 636 --pfx admin.pfx --pfx-password @file:./pfxpw` |
 | `lsa lsass-parse` | Offline minidump reader | `adhammer lsa lsass-parse ./lsass.dmp` |
@@ -492,12 +491,11 @@ shell-history leakage. Same convention applies to `--nt-hash`,
 
 <br />
 
-## Authorized use
+## Responsible use
 
-> [!CAUTION]
-> ADhammer implements security-assessment and validation capabilities that can
-> affect production systems. Use it only against systems you own or are
-> explicitly authorized to test.
+Use ADhammer only for authorized, defensive assessment. Get written authorization
+from the domain owner before use. The default scan is read-only on a live domain.
+Report findings privately to the owner through the agreed reporting channel.
 
 <p align="center">
   <sub>MIT © <a href="https://github.com/icedracon">icedracon</a></sub>

@@ -32,6 +32,7 @@ reference).
 ## Commit style
 
 - One logical change per commit; imperative subject line, a body explaining the *why*.
+- Mark AI-assisted commits and have AI-generated code reviewed before merge. See [AI assistance](AI-ASSISTANCE.md).
 - Match the surrounding code's style and comment density. Comment the non-obvious *why*, not
   the *what*.
 
