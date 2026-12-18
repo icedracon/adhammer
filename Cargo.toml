@@ -110,9 +110,9 @@ kerbcore    = "0.3"
 md-5        = "0.10"
 md4         = "0.10"
 hmac        = "0.12"
-rc4         = "0.1"
-aes         = "0.8"
-cbc         = "0.1"
+rc4         = "0.2"
+aes         = "0.9"
+cbc         = "0.2"
 hex         = "0.4"
 base64      = "0.23"
 # 1.5.2 F4b KDBX4 extract — Argon2d for the ONE KDF call needed to unlock a
@@ -125,9 +125,9 @@ sha2        = { version = "0.10" }
 # 1.5.2 F4b KDBX4 extract — ChaCha20 stream (both outer body cipher and inner
 # protected-field cipher), gzip inflate for compressed bodies, quick-xml for
 # the KeePass 2.x XML walk.
-chacha20    = "0.9"
+chacha20    = "0.10"
 flate2      = { version = "1", default-features = false, features = ["rust_backend"] }
-quick-xml   = "0.41"
+quick-xml   = "0.42"
 # 1.5.2 Task Q — ese-parser 0.1 (ESE file header + random-access page read) +
 # ntds-parse 0.2 (PEK unwrap + NT-hash AES-CBC decrypt). Row walk is
 # ese-parser 0.2 roadmap; this build ships as a scaffold validator + gap_hint

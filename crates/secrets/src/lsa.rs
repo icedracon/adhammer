@@ -12,8 +12,7 @@
 
 use crate::hive::Hive;
 use crate::sam::bootkey;
-use aes::cipher::generic_array::GenericArray;
-use aes::cipher::{BlockDecrypt, KeyInit};
+use aes::cipher::{BlockCipherDecrypt, KeyInit};
 use sha2::{Digest, Sha256};
 
 /// A decrypted LSA secret (raw plaintext bytes; caller interprets by `name`).
@@ -141,7 +140,7 @@ fn decrypt_lsa_blob(key: &[u8], enc: &[u8]) -> Option<Vec<u8>> {
 
 /// AES-256-ECB decrypt (per-block, no chaining) — the LSA zero-IV case.
 fn aes256_ecb_decrypt(key: &[u8], data: &[u8]) -> Vec<u8> {
-    let cipher = aes::Aes256::new(GenericArray::from_slice(key));
+    let cipher = aes::Aes256::new_from_slice(key).expect("AES-256 key is 32 bytes");
     let mut out = Vec::with_capacity(data.len());
     for block in data.chunks_exact(16) {
         let mut b = [0u8; 16];
@@ -216,9 +215,12 @@ fn sha256_rounds(key: &[u8], data: &[u8]) -> [u8; 32] {
 fn aes_cbc_decrypt(key: &[u8], iv: &[u8; 16], data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     let mut prev = *iv;
-    let aes256 = (key.len() == 32).then(|| aes::Aes256::new(GenericArray::from_slice(key)));
+    let aes256 = (key.len() == 32)
+        .then(|| aes::Aes256::new_from_slice(key).ok())
+        .flatten();
     let aes128 = (key.len() >= 16 && key.len() != 32)
-        .then(|| aes::Aes128::new(GenericArray::from_slice(&key[..16])));
+        .then(|| aes::Aes128::new_from_slice(&key[..16]).ok())
+        .flatten();
     for block in data.chunks_exact(16) {
         let mut b = [0u8; 16];
         b.copy_from_slice(block);
