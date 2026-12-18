@@ -3,6 +3,17 @@
 All notable changes to ADhammer are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); this project uses SemVer.
 
+## [Unreleased]
+
+### Changed
+
+- **MSRV raised to Rust 1.89.** `aes` 0.9 (the new `cipher` 0.5 generation,
+  #35) requires rustc 1.89, and `cbc` 0.2 (AES-CBC) moves with it. See
+  `docs/POLICY_MSRV.md`.
+- **Dependencies.** RustCrypto cipher/digest bumps — aes 0.9, cbc 0.2,
+  chacha20 0.10, rc4 0.2, des 0.9 (#35, #37, #38) and sha1 0.11 (#41) — plus
+  quick-xml 0.42 (#42), with the affected call sites ported to the new APIs.
+
 ## [1.6.2] — Debian packaging for Kali Linux
 
 Why this release matters: adhammer can now be built as a Debian package
