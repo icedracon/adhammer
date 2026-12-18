@@ -91,7 +91,9 @@ fi
 # dependent failed with "failed to select a version for adhammer-core ^1.6.2"
 # even though the real bottom-up cascade would succeed.
 LOG=/tmp/cascade_workspace.log
-if cargo publish --workspace --dry-run --allow-dirty --no-verify >"$LOG" 2>&1; then
+# --color never: CI sets CARGO_TERM_COLOR=always, and ANSI codes would
+# break the "Uploading <crate> v" match below.
+if cargo publish --workspace --dry-run --allow-dirty --no-verify --color never >"$LOG" 2>&1; then
   rc=0
 else
   rc=1
