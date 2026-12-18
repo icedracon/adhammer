@@ -72,7 +72,7 @@ for c in order:
   exit 0
 fi
 
-echo "[cascade-rehearsal] running \`cargo publish --dry-run\` in DAG order..."
+echo "[cascade-rehearsal] running \`cargo publish --workspace --dry-run\` (DAG order resolved by Cargo)..."
 echo "[cascade-rehearsal] $(date -u +%FT%TZ) — HEAD $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
 # Detect fail-close state up front for a clearer report.
@@ -83,30 +83,37 @@ if grep -qE '^\[patch\.crates-io\]' Cargo.toml; then
   echo "[cascade-rehearsal] NOTE: the first crate reaching a patched dep will FAIL — that is the intended fail-closed signal"
 fi
 
-passed=0
-failed=0
-first_failure=""
+# Rehearse the whole cascade in ONE command. `cargo publish --workspace`
+# (stable since Cargo 1.90) packages every publishable member in DAG order
+# and resolves same-version internal deps against a temporary local overlay
+# registry. A per-crate `cargo publish -p X --dry-run` cannot do that: after
+# a version bump, `adhammer-core 1.6.2` is not on crates.io yet, so every
+# dependent failed with "failed to select a version for adhammer-core ^1.6.2"
+# even though the real bottom-up cascade would succeed.
+LOG=/tmp/cascade_workspace.log
+if cargo publish --workspace --dry-run --allow-dirty --no-verify >"$LOG" 2>&1; then
+  rc=0
+else
+  rc=1
+fi
 
+passed=0
 for c in "${CRATES[@]}"; do
   printf "  %-22s ... " "$c"
-  if cargo publish --dry-run --allow-dirty --no-verify -p "$c" >/tmp/cascade_${c}.log 2>&1; then
+  if grep -qE "Uploading $c v" "$LOG"; then
     echo "OK"
     passed=$((passed+1))
   else
-    echo "FAIL (see /tmp/cascade_${c}.log)"
-    failed=$((failed+1))
-    if [[ -z "$first_failure" ]]; then
-      first_failure="$c"
-    fi
+    echo "not reached"
   fi
 done
+failed=$(( ${#CRATES[@]} - passed ))
 
 echo
-echo "[cascade-rehearsal] summary: $passed OK / $failed FAIL out of ${#CRATES[@]}"
-if [[ $failed -gt 0 ]]; then
-  echo "[cascade-rehearsal] first failure: $first_failure"
-  echo "[cascade-rehearsal] tail of first failure log:"
-  tail -8 "/tmp/cascade_${first_failure}.log" | sed 's/^/    /'
+echo "[cascade-rehearsal] summary: $passed OK / $failed not reached out of ${#CRATES[@]}"
+if [[ $rc -ne 0 || $failed -gt 0 ]]; then
+  echo "[cascade-rehearsal] tail of $LOG:"
+  tail -15 "$LOG" | sed 's/^/    /'
   if [[ $PATCHED -eq 1 ]]; then
     echo "[cascade-rehearsal] EXPECTED FAIL-CLOSED: [patch.crates-io] present."
     echo "[cascade-rehearsal] To rehearse a clean cascade: strip [patch.crates-io],"
