@@ -112,7 +112,7 @@ md4         = "0.10"
 hmac        = "0.12"
 rc4         = "0.1"
 aes         = "0.8"
-cbc         = "0.1"
+cbc         = "0.2"
 hex         = "0.4"
 base64      = "0.23"
 # 1.5.2 F4b KDBX4 extract — Argon2d for the ONE KDF call needed to unlock a
