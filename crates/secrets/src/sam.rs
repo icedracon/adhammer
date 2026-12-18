@@ -4,7 +4,7 @@
 //! behavior against saved SYSTEM+SAM hives.
 
 use crate::hive::Hive;
-use aes::cipher::{BlockDecrypt, KeyInit};
+use aes::cipher::{BlockCipherDecrypt, KeyInit};
 use des::Des;
 use md5::{Digest, Md5};
 use rc4::{Rc4, StreamCipher};
@@ -94,7 +94,9 @@ pub fn hashed_bootkey_from_f(f: &[u8], bootkey: &[u8; 16]) -> Option<HashedBootK
             md.update(ANUM);
             let rc4key = md.finalize();
             let mut buf = enc.to_vec();
-            Rc4::new(&rc4key).apply_keystream(&mut buf);
+            Rc4::new_from_slice(&rc4key)
+                .expect("RC4 key length valid")
+                .apply_keystream(&mut buf);
             let mut key = [0u8; 16];
             key.copy_from_slice(&buf[..16]);
             Some(HashedBootKey { revision, key })
@@ -200,7 +202,9 @@ fn decrypt_hash(blob: &[u8], rid: u32, hbk: &HashedBootKey) -> Option<[u8; 16]> 
         md.update(NTPASSWORD);
         let rc4key = md.finalize();
         let mut buf = enc.to_vec();
-        Rc4::new(&rc4key).apply_keystream(&mut buf);
+        Rc4::new_from_slice(&rc4key)
+            .expect("RC4 key length valid")
+            .apply_keystream(&mut buf);
         buf
     };
     // RC4 path: strip the per-RID DES layer.
@@ -215,7 +219,7 @@ fn hex_to_16(s: &str) -> [u8; 16] {
 
 /// Manual AES-128-CBC decrypt (no padding); decrypts whole 16-byte blocks, ignores any tail.
 fn aes128_cbc_decrypt(key: &[u8], iv: &[u8; 16], data: &[u8]) -> Vec<u8> {
-    let cipher = aes::Aes128::new(key[..16].into());
+    let cipher = aes::Aes128::new_from_slice(&key[..16]).expect("AES-128 key is 16 bytes");
     let mut out = Vec::with_capacity(data.len());
     let mut prev = *iv;
     for block in data.chunks_exact(16) {
@@ -287,7 +291,7 @@ mod tests {
 
     #[test]
     fn aes_cbc_roundtrips() {
-        use aes::cipher::BlockEncrypt;
+        use aes::cipher::BlockCipherEncrypt;
         let key = [0x11u8; 16];
         let iv = [0x22u8; 16];
         let pt = [0x33u8; 16];

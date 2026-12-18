@@ -6,7 +6,7 @@ use adhammer_core::SecretString;
 use aes::Aes256;
 use anyhow::{bail, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use cbc::cipher::{block_padding::NoPadding, BlockDecryptMut, KeyIvInit};
+use cbc::cipher::{block_padding::NoPadding, BlockModeDecrypt, KeyIvInit};
 
 /// The public MS-GPPREF AES-256 key.
 const GPP_KEY: [u8; 32] = [
@@ -40,7 +40,7 @@ pub fn decrypt_cpassword(cpassword: &str) -> Result<SecretString> {
     }
 
     let pt = Aes256CbcDec::new(&GPP_KEY.into(), &GPP_IV.into())
-        .decrypt_padded_mut::<NoPadding>(&mut data)
+        .decrypt_padded::<NoPadding>(&mut data)
         .map_err(|e| anyhow::anyhow!("AES-CBC decrypt: {e:?}"))?;
 
     // Strip PKCS7 padding applied over the UTF-16LE bytes.

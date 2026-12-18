@@ -25,7 +25,7 @@ use rsa::pkcs8::DecodePrivateKey;
 use rsa::traits::PublicKeyParts;
 use rsa::{BigUint, Pkcs1v15Sign, RsaPrivateKey};
 use serde::{Deserialize, Serialize};
-use sha1::Sha1;
+use sha1::{Digest as _, Sha1};
 use sha2::{Digest, Sha256};
 
 use picky_asn1::bit_string::BitString;
