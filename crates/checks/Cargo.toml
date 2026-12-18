@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
 description = "ADhammer check engine — Active Directory misconfiguration rules across privileged accounts, trusts, stale objects, and anomalies, tagged with MITRE ATT&CK techniques."
 keywords = ["active-directory", "audit", "security", "mitre-attack", "pentesting"]
 categories = ["authentication", "parser-implementations"]
@@ -14,7 +15,7 @@ readme = "README.md"
 adhammer-core = { workspace = true }
 windows-sddl = { workspace = true }
 adhammer-graph = { workspace = true }
-# ESC1-15 rule pack — operates on ms-crtd's typed CertTemplate view.
+# Certificate template rule pack — operates on ms-crtd's typed CertTemplate view.
 ms-crtd = { workspace = true }
 # 1.4.8 WS-SCAN-ONLY-FILTER: warn on unknown check ids passed via --only/--skip
 # so a typo prints once and is silently ignored, instead of surprising the operator

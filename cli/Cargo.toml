@@ -97,7 +97,7 @@ dcerpc = { workspace = true }
 ms-drsr = "0.2"
 dpapi-ng = { version = "0.2", features = ["rpc"] }
 dpapi-offline = { workspace = true }
-# ESC1-15 static analysis (`check adcs`) + MS-ICPR CSR construction (`attack icpr-esc1`).
+# Certificate template analysis (`check adcs`) + MS-ICPR CSR construction (`attack icpr-esc1`).
 ms-crtd = { workspace = true }
 ms-icpr = { workspace = true }
 ms-tds = { workspace = true, optional = true }

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+authors.workspace = true
 description = "ADhammer core model — SID/GUID, AD object snapshot, findings, MITRE mapping."
 keywords = ["active-directory", "kerberos", "sid", "pentesting", "security"]
 categories = ["authentication", "parser-implementations"]

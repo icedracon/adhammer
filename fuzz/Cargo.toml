@@ -1,6 +1,7 @@
 [package]
 name = "adhammer-fuzz"
 version = "0.0.0"
+authors = ["zevs"]
 publish = false
 edition = "2021"
 
