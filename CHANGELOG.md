@@ -5,6 +5,19 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ages are measured from the scan time.** Nine checks compared timestamps
+  with a date fixed in the source (18 May 2025), so every age fell further
+  behind as time passed. By 22 December 2026 the gap was 583 days: an account
+  had to be unused for 763 days before the 180-day check reported it, and
+  `P-DefaultAdminActive` reported logons far older than its 30 days. Affected:
+  `A-KrbtgtAge`, `P-DefaultAdminActive`, `P-DormantPrivileged`, `S-Inactive`,
+  `S-LapsExpired`, `S-MachinePwAge`, `S-NeverLoggedOn`, `S-OldPassword` and
+  `S-StaleComputers`. Scan again, since earlier reports may have missed these.
+- **`S-NeverLoggedOn` reads `whenCreated`.** The attribute is a date string,
+  and the check treated it as a number, so it never reported anything.
+
 ### Changed
 
 - **MSRV raised to Rust 1.89.** `aes` 0.9 (the new `cipher` 0.5 generation,

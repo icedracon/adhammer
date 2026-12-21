@@ -10,11 +10,6 @@ use adhammer_core::Evidence;
 use adhammer_core::Finding;
 use adhammer_graph::ControlGraph;
 
-/// FILETIME ticks since 1601 → days before `now` (approx, for age heuristics).
-const TICKS_PER_DAY: i64 = 864_000_000_000;
-// 1601→2026 offset in days, good enough for "older than N days" comparisons.
-const FILETIME_2026_DAYS: i64 = 155_000;
-
 pub struct MachineAccountQuota;
 impl Check for MachineAccountQuota {
     fn id(&self) -> &'static str {
@@ -57,7 +52,7 @@ impl Check for KrbtgtPasswordAge {
         let Some(pls) = krbtgt.filetime("pwdLastSet") else {
             return vec![];
         };
-        let age_days = FILETIME_2026_DAYS - (pls / TICKS_PER_DAY);
+        let age_days = snap.days_since(pls);
         if age_days < 180 {
             return vec![];
         }

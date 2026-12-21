@@ -5,6 +5,18 @@ use crate::finding::{WireDirection, WireExchange, WireLayer};
 use crate::object::AdObject;
 use crate::sid::Sid;
 use std::collections::HashMap;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const TICKS_PER_DAY: i64 = 864_000_000_000;
+/// 1601-01-01 to 1970-01-01 in FILETIME ticks.
+const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
+
+fn now_ticks() -> i64 {
+    let since_epoch = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    UNIX_EPOCH_TICKS + i64::try_from(since_epoch.as_nanos() / 100).unwrap_or(0)
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct DomainInfo {
@@ -68,10 +80,12 @@ impl SearchOp {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Snapshot {
     pub domain: DomainInfo,
     pub objects: Vec<AdObject>,
+    /// When the capture was taken, in FILETIME ticks. Ages are measured from here.
+    captured_at: i64,
     /// dn (lowercased) -> index into `objects`, for O(1) resolution while walking ACLs.
     dn_index: HashMap<String, usize>,
     /// WS-WPT: every LDAP search the collector ran, in order. Session 3 infra; the collector
@@ -81,6 +95,12 @@ pub struct Snapshot {
     /// When two searches would populate the same DN, first-write wins (session 3b will refine to
     /// last-populated-attribute, but "which search saw this object" is the useful minimum).
     dn_to_search: HashMap<String, usize>,
+}
+
+impl Default for Snapshot {
+    fn default() -> Self {
+        Self::new(DomainInfo::default(), Vec::new())
+    }
 }
 
 impl Snapshot {
@@ -93,10 +113,18 @@ impl Snapshot {
         Snapshot {
             domain,
             objects,
+            captured_at: now_ticks(),
             dn_index,
             searches: Vec::new(),
             dn_to_search: HashMap::new(),
         }
+    }
+
+    /// Whole days between a FILETIME value and the capture; negative when it lies ahead.
+    pub fn days_since(&self, filetime: i64) -> i64 {
+        self.captured_at
+            .saturating_sub(filetime)
+            .div_euclid(TICKS_PER_DAY)
     }
 
     /// WS-WPT: append a SearchOp to the record. Returns its stable index for later `link_dn_to_search`

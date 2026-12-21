@@ -3,23 +3,13 @@
 //! hygiene (never-expiring / dormant / default-admin / stealth-primary-group), weak crypto
 //! (DES-only), disabled-but-privileged residue, and obsolete functional level.
 
+use super::util::age_days;
 use super::Check;
 use adhammer_core::finding::{mitre, Category, Severity};
 use adhammer_core::object::{uac, AdObject};
 use adhammer_core::snapshot::Snapshot;
 use adhammer_core::{Evidence, Finding};
 use adhammer_graph::ControlGraph;
-
-const TICKS_PER_DAY: i64 = 864_000_000_000;
-const FILETIME_2026_DAYS: i64 = 155_000;
-
-/// Age in days of a FILETIME attribute; None if unset/zero.
-fn age_days(o: &AdObject, attr: &str) -> Option<i64> {
-    match o.filetime(attr) {
-        Some(t) if t > 0 => Some(FILETIME_2026_DAYS - t / TICKS_PER_DAY),
-        _ => None,
-    }
-}
 
 /// True for an enabled, adminCount-stamped (Tier-0-adjacent) principal.
 fn is_privileged(o: &AdObject) -> bool {
@@ -216,8 +206,11 @@ impl Check for NeverLoggedOn {
             .iter_class("user")
             .filter(|o| !o.has_class("computer"))
             .filter(|o| o.uac() & uac::ACCOUNTDISABLE == 0)
-            .filter(|o| age_days(o, "lastLogonTimestamp").is_none())
-            .filter_map(|o| age_days(o, "whenCreated").map(|d| (o.dn.clone(), d)))
+            .filter(|o| age_days(snap, o, "lastLogonTimestamp").is_none())
+            .filter_map(|o| {
+                o.generalized_time("whenCreated")
+                    .map(|t| (o.dn.clone(), snap.days_since(t)))
+            })
             .filter(|(_, d)| *d > OLD_DAYS)
             .collect();
         let count = hits.len();
@@ -320,7 +313,7 @@ impl Check for DormantPrivileged {
         let hits: Vec<(String, i64)> = snap
             .iter_class("user")
             .filter(|o| o.uac() & uac::ACCOUNTDISABLE == 0 && is_privileged(o))
-            .filter_map(|o| age_days(o, "lastLogonTimestamp").map(|d| (o.dn.clone(), d)))
+            .filter_map(|o| age_days(snap, o, "lastLogonTimestamp").map(|d| (o.dn.clone(), d)))
             .filter(|(_, d)| *d > DORMANT_DAYS)
             .collect();
         if hits.is_empty() {
@@ -365,7 +358,7 @@ impl Check for DefaultAdministratorActive {
         let Some(admin) = snap.by_rid(500) else {
             return vec![];
         };
-        let Some(age) = age_days(admin, "lastLogonTimestamp") else {
+        let Some(age) = age_days(snap, admin, "lastLogonTimestamp") else {
             return vec![];
         };
         if age > RECENT_DAYS {

@@ -1,6 +1,15 @@
 //! Shared check helpers.
 
+use adhammer_core::object::AdObject;
 use adhammer_core::sid::Sid;
+use adhammer_core::snapshot::Snapshot;
+
+/// Age in days of a FILETIME attribute (pwdLastSet, lastLogonTimestamp); None if unset/zero.
+pub fn age_days(snap: &Snapshot, o: &AdObject, attr: &str) -> Option<i64> {
+    o.filetime(attr)
+        .filter(|t| *t > 0)
+        .map(|t| snap.days_since(t))
+}
 
 /// Broad, low-privilege principals whose grant on an object turns it into a vuln:
 /// Everyone, Authenticated Users, BUILTIN\Users, Domain Users/Guests/Computers.

@@ -1,24 +1,15 @@
 //! Category: Stale Objects. Pure-LDAP, cheap. Inactive principals and unsupported OS.
 
+use super::util::age_days;
 use super::Check;
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
-use adhammer_core::object::{uac, AdObject};
+use adhammer_core::object::uac;
 use adhammer_core::snapshot::Snapshot;
 use adhammer_core::Finding;
 use adhammer_graph::ControlGraph;
 use std::collections::HashMap;
 
-const TICKS_PER_DAY: i64 = 864_000_000_000;
-const FILETIME_2026_DAYS: i64 = 155_000;
 const INACTIVE_DAYS: i64 = 180;
-
-/// Age in days of a FILETIME attribute (pwdLastSet, lastLogonTimestamp); None if unset.
-fn age_days(o: &AdObject, attr: &str) -> Option<i64> {
-    match o.filetime(attr) {
-        Some(t) if t > 0 => Some(FILETIME_2026_DAYS - t / TICKS_PER_DAY),
-        _ => None,
-    }
-}
 
 pub struct InactiveAccounts;
 impl Check for InactiveAccounts {
@@ -31,7 +22,7 @@ impl Check for InactiveAccounts {
             .iter_class("user")
             .filter_map(|o| match o.filetime("lastLogonTimestamp") {
                 Some(t) if t > 0 => {
-                    let d = FILETIME_2026_DAYS - t / TICKS_PER_DAY;
+                    let d = snap.days_since(t);
                     (d > INACTIVE_DAYS).then_some((o.dn.clone(), t, d))
                 }
                 _ => None,
@@ -130,7 +121,7 @@ impl Check for PasswordNeverChanged {
             .iter_class("user")
             .filter(|o| o.uac() & uac::ACCOUNTDISABLE == 0)
             .filter_map(|o| {
-                age_days(o, "pwdLastSet")
+                age_days(snap, o, "pwdLastSet")
                     .filter(|d| *d > STALE_PW_DAYS)
                     .map(|d| (o.dn.clone(), o.filetime("pwdLastSet").unwrap_or(0), d))
             })
@@ -178,7 +169,7 @@ impl Check for StaleComputers {
             .iter_class("computer")
             .filter(|o| o.uac() & uac::ACCOUNTDISABLE == 0)
             .filter_map(|o| {
-                age_days(o, "lastLogonTimestamp")
+                age_days(snap, o, "lastLogonTimestamp")
                     .filter(|d| *d > INACTIVE_DAYS)
                     .map(|d| {
                         (
@@ -234,7 +225,7 @@ impl Check for MachinePasswordAge {
             .iter_class("computer")
             .filter(|o| o.uac() & uac::ACCOUNTDISABLE == 0)
             .filter_map(|o| {
-                age_days(o, "pwdLastSet")
+                age_days(snap, o, "pwdLastSet")
                     .filter(|d| *d > STALE_MACHINE_PW_DAYS)
                     .map(|d| (o.dn.clone(), o.filetime("pwdLastSet").unwrap_or(0), d))
             })
@@ -341,7 +332,7 @@ impl Check for LapsExpired {
                 "ms-Mcs-AdmPwdExpirationTime"
             };
             // overdue > 1 day; < 10 years guards against an unset/epoch-0 value reading as expired.
-            if let Some(overdue) = age_days(o, attr) {
+            if let Some(overdue) = age_days(snap, o, attr) {
                 if (2..3650).contains(&overdue) {
                     affected.push(o.dn.clone());
                     if evidence.len() < 25 {
@@ -376,6 +367,7 @@ impl Check for LapsExpired {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use adhammer_core::object::AdObject;
     use adhammer_core::snapshot::{DomainInfo, Snapshot};
     use std::collections::HashMap as Map;
 

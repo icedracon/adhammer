@@ -3,6 +3,10 @@
 
 use std::collections::HashMap;
 
+const TICKS_PER_SECOND: i64 = 10_000_000;
+/// Day count of 1601-01-01 (the FILETIME epoch) in the proleptic Gregorian calendar.
+const DAYS_TO_1601: i64 = 584_694;
+
 /// userAccountControl bit flags (subset we act on).
 pub mod uac {
     pub const ACCOUNTDISABLE: u32 = 0x0002;
@@ -86,5 +90,67 @@ impl AdObject {
     /// FILETIME attribute (pwdLastSet, lastLogonTimestamp) as raw 100ns ticks since 1601.
     pub fn filetime(&self, attr: &str) -> Option<i64> {
         self.int(attr)
+    }
+
+    /// GeneralizedTime attribute (whenCreated, whenChanged; `YYYYMMDDHHMMSS.0Z`, always UTC
+    /// from a DC) converted to the same ticks as [`Self::filetime`].
+    pub fn generalized_time(&self, attr: &str) -> Option<i64> {
+        let digits = self.one(attr)?.strip_suffix('Z')?.split('.').next()?;
+        if digits.len() != 14 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let field = |from: usize, to: usize| digits[from..to].parse::<i64>().ok();
+        let (year, month, day) = (field(0, 4)?, field(4, 6)?, field(6, 8)?);
+        let (hour, minute, second) = (field(8, 10)?, field(10, 12)?, field(12, 14)?);
+        if year < 1601
+            || !(1..=12).contains(&month)
+            || !(1..=31).contains(&day)
+            || hour > 23
+            || minute > 59
+            || second > 60
+        {
+            return None;
+        }
+        // Years start in March here, so a leap day falls at the end of its year.
+        let y = if month <= 2 { year - 1 } else { year };
+        let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+        let days = 365 * y + y / 4 - y / 100 + y / 400 + day_of_year - DAYS_TO_1601;
+        Some((((days * 24 + hour) * 60 + minute) * 60 + second) * TICKS_PER_SECOND)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn created(value: &str) -> Option<i64> {
+        AdObject {
+            dn: "CN=x".into(),
+            attrs: HashMap::from([("whenCreated".to_string(), vec![value.to_string()])]),
+            bin: HashMap::new(),
+        }
+        .generalized_time("whenCreated")
+    }
+
+    #[test]
+    fn generalized_time_matches_filetime() {
+        assert_eq!(created("16010101000000.0Z"), Some(0));
+        assert_eq!(created("19700101000000.0Z"), Some(116_444_736_000_000_000));
+        assert_eq!(created("20240324000000.0Z"), Some(133_557_120_000_000_000));
+        assert_eq!(created("20000229235959Z"), Some(125_963_423_990_000_000));
+    }
+
+    #[test]
+    fn generalized_time_rejects_malformed_values() {
+        for value in [
+            "",
+            "Z",
+            "0",
+            "20241301000000.0Z",
+            "2024032400000é.0Z",
+            "20240324000000+0400",
+        ] {
+            assert_eq!(created(value), None, "{value:?}");
+        }
     }
 }
