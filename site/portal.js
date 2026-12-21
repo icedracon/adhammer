@@ -1,163 +1,211 @@
-import {vapour} from './arrival.js'
+import {makeCloud} from './arrival.js'
 import {portalSound} from './sound.js'
 
-const ease = (from, to, value) => {
-  const t = Math.max(0, Math.min(1, (value-from)/(to-from)))
-  return t*t*(3-2*t)
+const root = document.documentElement
+let layers
+
+// Paint the site's ice fog once. Its motion stays on separate layers during layout and video decoding.
+export function prepareMist() {
+  if (layers) return
+  const field = makeCloud()
+  const noise = (x,y) => field[((y&511)<<9)+(x&511)]
+  layers = [0,1,2].map(layer => {
+    const sheet = document.createElement('canvas')
+    const size = sheet.width = sheet.height = layer ? 512 : 768
+    const ctx = sheet.getContext('2d')
+    const pixels = ctx.createImageData(size,size)
+    const data = pixels.data
+    let offset = 0
+    for (let y=0; y<size; y++) {
+      for (let x=0; x<size; x++) {
+        const dx = x/size-.5, dy = y/size-.5
+        const u = dx*650+137*layer, v = dy*650+246
+        const flow = noise(u*.61,v*.61)
+        const fold = noise(u+52*flow,v-69*flow)
+        const wisp = noise(u*1.6-48*fold,v*1.6+57*fold)
+        const light = Math.max(0,Math.min(1,.49+flow*.45+fold*.48+wisp*.45))
+        const ridge = light*light
+        const edge = (.47-Math.hypot(dx,dy)+.042*fold)*13
+        data[offset++] = 11+147*ridge
+        data[offset++] = 24+162*ridge+17*light
+        data[offset++] = 43+160*ridge+28*light
+        data[offset++] = 255*Math.min(1,Math.max(0,edge))*(layer ? light**1.5 : 1)
+      }
+    }
+    ctx.putImageData(pixels,0,0)
+    return sheet
+  })
 }
 
-// Read only the dragon's luminance. Each speck starts on a strand of the current pose.
-function strands(source, box, x, y) {
-  const sample = document.createElement('canvas')
-  sample.width = 256
-  sample.height = 144
-  const c = sample.getContext('2d')
-  c.drawImage(source,0,0,256,144)
-  const pixels = c.getImageData(0,0,256,144).data
-  const dots = []
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (pixels[i+1] < 30 || Math.random() > .19) continue
-    const dx = box.left - x + (i/4%256)*box.width/256
-    const dy = box.top - y + Math.floor(i/1024)*box.height/144
-    dots.push([Math.atan2(dy,dx),Math.hypot(dx,dy),pixels[i+1]/255,Math.random()])
+function cloudCover(gate,x,y,radius) {
+  prepareMist()
+  const edge = Math.hypot(innerWidth/2,Math.max(y,innerHeight-y))
+  const size = Math.min(720,Math.max(400,Math.round(edge)))
+  const veil = document.createElement('div')
+  veil.id = 'passage'
+  veil.setAttribute('aria-hidden','true')
+  veil.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1000;contain:strict;isolation:isolate'
+  const clouds = document.createElement('div')
+  clouds.style.cssText = 'position:absolute;will-change:transform,opacity;width:'+size+'px;height:'+size+'px;left:'+(x-size/2)+'px;top:'+(y-size/2)+'px'
+  const current = document.createElement('div')
+  current.style.cssText = 'position:absolute;inset:0;will-change:transform;transform-origin:'+x+'px '+y+'px'
+  current.append(clouds)
+  veil.append(current)
+  root.append(veil)
+  const planes = layers.map((sheet,i) => {
+    const plane = document.createElement('div')
+    plane.style.cssText = 'position:absolute;inset:0'
+    sheet.style.cssText = 'width:100%;height:100%;display:block;will-change:transform'
+    plane.append(sheet)
+    clouds.append(plane)
+    const direction = i===1 ? -1 : 1
+    sheet.animate([
+      {transform:'rotate('+(i*91)+'deg) scale(1)'},
+      {transform:'rotate('+(i*91+direction*360)+'deg) scale(1)'}
+    ],{duration:[34000,14600,23200][i],iterations:Infinity})
+    return plane
+  })
+  // Keep travelling through the mist while the new scene is laid out.
+  current.animate([
+    {transform:'scale(1)'},
+    {transform:'scale(1.32)',offset:.26},
+    {transform:'scale(1.72)'}
+  ],{delay:710,duration:3400,easing:'cubic-bezier(.16,.7,.38,1)',fill:'forwards'})
+  // The cloud's opaque radius and the zero travel together until they leave the viewport.
+  const start = 2.1*radius/size
+  const end = 2.95*edge/size
+  const timing = {duration:1060,easing:'cubic-bezier(.44,0,.65,1)',fill:'forwards'}
+  const growth = [[0,1],[.19,1.04],[.4,1.44],[.72,end*.55/start],[1,end/start]]
+  gate.animate(growth.map(([offset,k],i)=>({
+    offset,transform:'scale('+Math.min(k,1.85)+')',opacity:i<3?1:0
+  })),timing)
+  const halo = document.createElement('div')
+  halo.style.cssText = 'position:absolute;border-radius:50%;inset:2.4%;border:2px solid #eeffff;box-shadow:0 0 26px #61ceff,inset 0 0 45px #72dcff'
+  clouds.append(halo)
+  halo.animate([{opacity:0},{opacity:1,offset:.46},{opacity:.9,offset:.8},{opacity:0}],timing)
+  const covered = clouds.animate(growth.map(([offset,k],i)=>({
+    offset,transform:'scale('+(i===0 ? .001 : start*k)+')',opacity:[0,.62,1,1,1][i]
+  })),timing).finished
+  async function reveal() {
+    const dragon = document.querySelector('#companion')
+    if (dragon && root.classList.contains('has-life')) {
+      dragon.animate([
+        {transform:'translate(-9%, -3%) scale(.51)',opacity:.24},
+        {transform:'translate(0,0) scale(1)',opacity:1}
+      ],{duration:1170,easing:'cubic-bezier(.18,.7,.24,1)'})
+    }
+    await Promise.all(planes.map((plane,i) => plane.animate([
+      {transform:'translate(0,0) scale(1)',opacity:1},
+      {transform:['scale(1.38)','translate(-28%,14%) scale(1.28)','translate(28%,-12%) scale(1.4)'][i],opacity:0}
+    ],{duration:[690,1110,1230][i],easing:'cubic-bezier(.35,0,.4,1)',fill:'forwards'}).finished))
+    veil.dispatchEvent(new Event('clear'))
+    veil.remove()
   }
-  return dots
+  return {covered,reveal}
 }
 
-export function passage({source,scene,eye,go}) {
-  const film = source.parentElement
+async function prepareHome() {
+  const response = await fetch('/',{mode:'same-origin',redirect:'error'})
+  if (!response.ok) throw Error('Home unavailable')
+  const html = await response.text()
+  // Make relative media resolve at the site root even for deeply nested missing URLs.
+  const page = new DOMParser().parseFromString(html.replace('<head>','<head><base href="/">'),'text/html')
+  if (!page.querySelector('#hero') || !page.querySelector('#audit-data') ||
+      !page.querySelector('script[type="module"][src="atlas.js"]')) throw Error('Unexpected home document')
+  const listen = document.createElement('video')
+  listen.muted=true
+  listen.playsInline=true
+  listen.preload='auto'
+  listen.src='/media/listen.mp4'
+  const css = []
+  for (const link of page.head.querySelectorAll('link[rel="stylesheet"]')) {
+    const href = new URL(link.getAttribute('href'),location.origin)
+    if (href.origin!==location.origin || href.pathname==='/sound.css') continue
+    const sheet = document.createElement('link')
+    sheet.rel = 'stylesheet'
+    sheet.media = 'not all'
+    sheet.href = href
+    css.push(new Promise((resolve,reject) => {
+      sheet.onload = () => resolve(sheet)
+      sheet.onerror = reject
+    }))
+    document.head.append(sheet)
+  }
+  const entry = document.createElement('link')
+  entry.rel = 'modulepreload'
+  entry.href = '/atlas.js'
+  document.head.append(entry)
+  return {page,listen,styles:await Promise.all(css)}
+}
+
+const nextPaint = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve,0)))
+
+async function mountHome({page,listen,styles},dispose) {
+  const missing = location.pathname
+  history.pushState(null,'','/')
+  // Only this hand-off is a same-document hop. Let Back restore the original HTTP 404.
+  window.addEventListener('popstate',() => {
+    if (location.pathname===missing) location.reload()
+  })
+  dispose()
+  root.classList.remove('departing')
+  root.classList.add('returning','in-mist')
+  document.head.querySelector('link[href="/404.css"]').remove()
+  document.head.querySelector('meta[name="robots"]').remove()
+  for (const meta of page.head.querySelectorAll('meta[name="viewport"],meta[name="theme-color"]')) {
+    document.head.querySelector('meta[name="'+meta.name+'"]').content = meta.content
+  }
+  document.title = page.title
+  for (const node of page.head.querySelectorAll('meta[name="description"],meta[name="google-site-verification"],meta[property],meta[name^="twitter:"],link[rel="canonical"],style,script[type="application/ld+json"]')) {
+    document.head.append(document.importNode(node,true))
+  }
+  for (const sheet of styles) sheet.media='all'
+  const body = page.body
+  // Keep the live AudioContext, its gesture handlers, and the original mute control.
+  body.querySelector('#sound').replaceWith(document.querySelector('#sound'))
+  listen.id = 'portal-film'
+  listen.hidden = true
+  document.body.replaceChildren(...body.childNodes,listen)
+  await nextPaint()
+  window.scrollTo({top:0,behavior:'instant'})
+  await import('/atlas.js')
+  if (!root.classList.contains('has-life')) {
+    await new Promise(resolve => {
+      const observer = new MutationObserver(() => { if (root.classList.contains('has-life')) done() })
+      const timer = setTimeout(done,1450)
+      function done() {
+        clearTimeout(timer)
+        observer.disconnect()
+        resolve()
+      }
+      observer.observe(root,{attributes:true,attributeFilter:['class']})
+    })
+  }
+}
+
+export async function passage(scene,dispose) {
   const box = scene.getBoundingClientRect()
   const x = innerWidth/2, y = box.top + box.height*.514
-  const scale = box.width/1100, r = 126*scale
-  const far = Math.hypot(x, Math.max(y,innerHeight-y))
-  const dots = strands(source,film.getBoundingClientRect(),x,y)
-  const overlay = document.createElement('canvas')
-  overlay.id = 'passage'
-  overlay.setAttribute('aria-hidden','true')
-  const ratio = Math.min(devicePixelRatio, 1.5, 1720/Math.max(innerWidth,innerHeight))
-  const w = overlay.width = Math.round(innerWidth*ratio)
-  const h = overlay.height = Math.round(innerHeight*ratio)
-  const ctx = overlay.getContext('2d')
-  document.body.append(overlay)
-  const mist = vapour()
-  const shade = scene.querySelector('.shadow')
-  const gate = scene.querySelector('.gate')
-  const rim = scene.querySelector('.rim')
-  const spark = ctx.createRadialGradient(0,0,0,0,0,1)
-  spark.addColorStop(0,'#f6ffff')
-  spark.addColorStop(.06,'#9cefff')
-  spark.addColorStop(.28,'#428dff91')
-  spark.addColorStop(1,'#094fd900')
-  let raf, start, quiet = false
-  function draw(now) {
-    if (!start) start=now
-    const t = (now-start)/1000
-    if (!quiet && t>=1.32) {
-      quiet=true
-      portalSound('covered')
-    }
-    const dive = ease(.04,.92,t)
-    const intake = ease(.15,.65,t)*(1-ease(.69,1.19,t))
-    const rush = ease(.68,1.48,t)
-    const gateScale = 1 + (far/r)*rush*rush
-    const [ex,ey] = eye()
-    const depth = 1-.985*dive
-    const arc = Math.sin(dive*Math.PI)
-    // Keep the eye on a curved dive, with the footage running through the turn.
-    const dx = (ex-550)*scale, dy = (ey-257)*scale
-    const heading = (-.42*arc+.52*dive)
-    const tx = dx*(1-dive)-arc*r*.24, ty = dy*(1-dive)+arc*r*.24
-    film.style.transformOrigin = (ex+65)/9.6+'% '+(ey+10)/5.4+'%'
-    film.style.transform = 'translate('+(tx-dx)+'px,'+(ty-dy)+'px) rotate('+heading+'rad) scale('+depth+')'
-    film.style.opacity = 1-ease(.72,.93,t)
-    shade.style.opacity = 1-ease(0,.28,t)
-    const zoom = 'scale('+gateScale+')'
-    gate.style.transform = rim.style.transform = zoom
-    ctx.clearRect(0,0,w,h)
-    ctx.save()
-    ctx.scale(ratio,ratio)
-    ctx.translate(x,y)
-    ctx.globalCompositeOperation = 'lighter'
-    ctx.strokeStyle = '#bceeff'
-    ctx.lineCap = 'round'
-    const radius = r*gateScale
-    for (const [angle,d,brightness,jitter] of dots) {
-      const p = ease(.08+jitter*.31,.76+jitter*.28,t)
-      if (p===0 || p===1) continue
-      const a = angle - p*(1.55+jitter*.96)
-      const distance = d*(1-p)
-      const tail = 1+13*p*(1-p)
-      ctx.globalAlpha = (.3+brightness*.65)*Math.sin(Math.PI*p)*Math.min(1,.3+scale)
-      ctx.lineWidth = (.55+brightness*1.55)*Math.min(1,.42+scale)
-      ctx.beginPath()
-      ctx.moveTo(Math.cos(a)*distance,Math.sin(a)*distance)
-      ctx.lineTo(Math.cos(a+.036)*(distance+tail),Math.sin(a+.036)*(distance+tail))
-      ctx.stroke()
-    }
-    const flare = ease(.42,.82,t)*(1-ease(.86,1.2,t))
-    for (let i=1; i<6; i++) {
-      const z = (i/6+t*.78)%1
-      ctx.globalAlpha = Math.sin(Math.PI*z)*flare*.45
-      ctx.lineWidth = .6+z
-      ctx.beginPath()
-      ctx.arc(0,0,radius*z*z,-t*5+i,-t*5+i+5.1)
-      ctx.stroke()
-    }
-    for (let i=0; i<5; i++) {
-      const a = i*Math.PI*.4 - 3*t
-      ctx.globalAlpha = intake*(1-i*.13)
-      ctx.lineWidth = Math.max(.7,scale*2.3)
-      ctx.beginPath()
-      ctx.arc(0,0,radius*(1-.044*i),a,a+.92)
-      ctx.stroke()
-    }
-    ctx.scale(radius*(.3+intake),radius*(.3+intake))
-    ctx.globalAlpha = intake*.78
-    ctx.fillStyle = spark
-    ctx.fillRect(-1,-1,2,2)
-    ctx.restore()
-    if (t>.76) {
-      const cover = Math.min(1,(t-.76)/.73)
-      mist(ctx,w,h,w/2,y*ratio,cover,false)
-      if (cover<.49) {
-        ctx.save()
-        ctx.translate(w/2,y*ratio)
-        const size = radius * ratio * 1.1
-        ctx.scale(size,size)
-        ctx.globalCompositeOperation = 'lighter'
-        ctx.globalAlpha = flare*(1-ease(.19,.49,cover))
-        ctx.fillStyle = spark
-        ctx.fillRect(-1,-1,2,2)
-        ctx.restore()
-      }
-      if (cover===1) {
-        // Carry a small copy of just the opaque fog across the document load.
-        const thumb = document.createElement('canvas')
-        thumb.width = 320
-        thumb.height = Math.round(320*h/w)
-        thumb.getContext('2d').drawImage(overlay,0,0,thumb.width,thumb.height)
-        sessionStorage.setItem('adhammer.portal',JSON.stringify({
-          at: Date.now(), y: y/innerHeight, fog: thumb.toDataURL('image/jpeg',.83)
-        }))
-        raf = requestAnimationFrame(go)
-        return
-      }
-    }
-    raf = requestAnimationFrame(tick)
-  }
-  function tick(now) {
-    try { draw(now) } catch { go() }
-  }
+  const radius = box.width*126/1100
+  const guard = setTimeout(() => location.replace('/'),8500)
   portalSound('dive')
-  raf = requestAnimationFrame(tick)
-  return () => {
-    cancelAnimationFrame(raf)
-    portalSound('')
-    overlay.remove()
-    for (const item of [gate,rim,film,shade]) {
-      item.style.opacity = ''
-      if (item!==shade) item.style.transform = ''
-    }
-    film.style.transformOrigin = ''
+  const pending = prepareHome()
+  const {covered,reveal} = cloudCover(scene.querySelector('.gate'),x,y,radius)
+  try {
+    const [home] = await Promise.all([pending,covered])
+    await mountHome(home,dispose)
+  } finally {
+    clearTimeout(guard)
+  }
+  root.classList.remove('in-mist')
+  await nextPaint()
+  portalSound('open')
+  await reveal()
+  portalSound('')
+  layers = null
+  const title = document.querySelector('#question')
+  if (document.activeElement===document.body && !scrollY) {
+    title.tabIndex = -1
+    title.focus({preventScroll:true})
   }
 }

@@ -61,7 +61,8 @@ export function cinema(still){
   let front,next,laid=false,failed=false,lastFrame=-1,write,accent='',cue=-1,started=false
   let stale=null,waiting=false,glint,box
   function create(name){
-    const v=Object.assign(document.createElement('video'),{
+    const warm=name==='listen'&&document.getElementById('portal-film')
+    const v=Object.assign(warm||document.createElement('video'),{
       muted:true,defaultMuted:true,playsInline:true,preload:'auto',disableRemotePlayback:true,
       disablePictureInPicture:true,tabIndex:-1
     })
@@ -77,7 +78,8 @@ export function cinema(still){
       v.remove()
     },{once:true})
     v.onloadeddata=()=>{if(v===next&&waiting)swap()}
-    v.src='media/'+name+'.mp4'
+    if(warm){v.removeAttribute('id');v.hidden=false;if(v.error)v.load()}
+    else v.src='media/'+name+'.mp4'
     stage.append(v)
     return v
   }
@@ -132,7 +134,12 @@ export function cinema(still){
       old.removeAttribute('src')
       old.load()
     }
-    if(!next)next=create(mind.next(v.dataset.clip))
+    const mist=document.getElementById('passage')
+    function queue(){
+      if(v===front&&!next)next=create(mind.next(v.dataset.clip))
+    }
+    if(mist)mist.addEventListener('clear',queue,{once:true})
+    else queue()
   }
   function frame(v,seconds){
     if(front!==v||stopped())return

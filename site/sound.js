@@ -126,18 +126,12 @@ function portalTick(){
  }
 }
 export function portalSound(phase){
- if(phase==='covered'){
-  portal=phase
-  if(live)ramp(master.gain,0,.15)
-  return
- }
  if(!phase){
   portal=''
-  if(live)ramp(master.gain,.83,.2)
   return
  }
  silence('world')
- silence('portal')
+ if(phase==='dive')silence('portal')
  portal=phase
  portalAt=performance.now()
  portalIndex=0
@@ -218,7 +212,7 @@ async function activate(){
   live=true
   if(!ambienceStarted)valley()
   state('Sound on')
-  ramp(master.gain,portal==='covered'?0:.83,.1)
+  ramp(master.gain,.83,.1)
   room()
   if(portal)portalTick()
   else if(clip==='arrival')cuesBetween(-1,frame,true)

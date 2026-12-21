@@ -1,4 +1,4 @@
-import {score,endIntro,openingAudio,portalSound} from './sound.js'
+import {score,endIntro,openingAudio} from './sound.js'
 
 const unit=x=>Math.min(1,Math.max(0,x))
 const ramp=(a,b,t)=>{const k=unit((t-a)/(b-a));return k*k*(3-2*k)}
@@ -29,7 +29,7 @@ function glow(c,x,y,r,alpha,color){
  g.addColorStop(0,color);g.addColorStop(.19,color+'89');g.addColorStop(.55,color+'26');g.addColorStop(1,color+'00')
  c.globalAlpha=alpha;c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
 }
-export function vapour(){
+function vapour(){
  const fog=document.createElement('canvas'),c=fog.getContext('2d'),field=makeCloud()
  const noisy=(x,y)=>field[((y&511)<<9)+(x&511)]
  let image
@@ -186,46 +186,6 @@ export function entrance(player,still){
  const canvas=gate.querySelector('canvas'),skip=document.getElementById('skip-intro')
  const replay=document.getElementById('replay21')
  let stop
- function returnHome(){
-  const mist=vapour(),ctx=canvas.getContext('2d')
-  const y=Number(root.dataset.portalY)
-  const clean=new AbortController()
-  let raf,stamp
-  function finish(){
-   cancelAnimationFrame(raf)
-   clearTimeout(window.failOpen)
-   clean.abort()
-   portalSound('')
-   root.classList.remove('homecoming')
-   root.style.removeProperty('--portal-fog')
-   delete root.dataset.portalY
-   gate.dataset.phase='done'
-   canvas.width=canvas.height=1
-   stop=null
-  }
-  function tick(now){
-   if(still()||document.hidden||!root.classList.contains('homecoming'))return finish()
-   if(!stamp){
-    stamp=now
-    const ratio=Math.min(1,1024/Math.max(innerWidth,innerHeight))
-    canvas.width=Math.round(innerWidth*ratio)
-    canvas.height=Math.round(innerHeight*ratio)
-    portalSound('open')
-   }
-   const t=unit((now-stamp)/920)
-   if(t===1)return finish()
-   const w=canvas.width,h=canvas.height
-   ctx.clearRect(0,0,w,h)
-   mist(ctx,w,h,w/2,h*y,t,true)
-   gate.dataset.phase='dissolve'
-   raf=requestAnimationFrame(tick)
-  }
-  stop=finish
-  for(const type of ['pagehide','wheel','touchmove','keydown','resize']){
-   window.addEventListener(type,finish,{signal:clean.signal,passive:true})
-  }
-  raf=requestAnimationFrame(tick)
- }
  function start(){
   if(still()){
    root.classList.remove('entering');player.sync();return
@@ -318,6 +278,5 @@ export function entrance(player,still){
   fx=painter(canvas)
  }
  replay.addEventListener('click',start)
- if(root.classList.contains('homecoming'))returnHome()
- else if(root.classList.contains('entering'))start()
+ if(root.classList.contains('entering'))start()
 }

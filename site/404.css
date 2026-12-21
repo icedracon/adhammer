@@ -91,42 +91,21 @@ main {
   position: relative;
   pointer-events: none;
 }
-.scene svg, .spirit img, video, canvas {
+.scene svg, main canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-.gate { overflow: visible }
-.gate, .rim { transform-origin: 50% 51.4% }
-#passage { position: fixed; z-index: 20 }
+.gate { will-change: transform, opacity; overflow: visible; transform-origin: 50% 51.4% }
+.north { filter: drop-shadow(0 0 9px #61e0ff) }
 .departing .bar, .departing main > :not(.scene) {
   opacity: 0;
   transition: opacity .44s ease-in;
 }
 .aura { filter: blur(10px) }
 .figures { filter: drop-shadow(0 6px 8px #02092096) }
-.shadow {
-  position: absolute;
-  left: -10%;
-  top: -22%;
-  width: 20%;
-  height: 44%;
-  background: radial-gradient(#041529 10%, #061734e6 30%, #06173400 72%);
-  transform: translate(252%, 68%);
-}
-.spirit {
-  width: 87.273%;
-  aspect-ratio: 16/9;
-  position: absolute;
-  top: -2%;
-  left: -5.91%;
-  mix-blend-mode: screen;
-}
-video { opacity: 0 }
-video.playing { opacity: 1 }
-.rim { filter: drop-shadow(0 0 7px #50d8ff) }
 .sr {
   position: absolute;
   width: 1px;

@@ -84,8 +84,11 @@ export function constellation(still){
   function geometry(){
     const a=canvas.getBoundingClientRect(),b=map.getBoundingClientRect()
     if(!a.width||!a.height)return
-    w=a.width;h=a.height;d=Math.min(devicePixelRatio||1,1.65,2048/w,1920/h)
-    left=b.left-a.left+b.width*.125;right=left+b.width*.75;mid=b.top-a.top
+    const ratio=Math.min(devicePixelRatio||1,1.65,2048/a.width,1920/a.height)
+    const start=b.left-a.left+b.width*.125,end=start+b.width*.75,baseline=b.top-a.top
+    if(w===a.width&&h===a.height&&d===ratio&&left===start&&right===end&&mid===baseline)return
+    w=a.width;h=a.height;d=ratio
+    left=start;right=end;mid=baseline
     canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
     sky=texture(w,h,d,mid)
     c.setTransform(d,0,0,d,0,0)

@@ -1,23 +1,18 @@
-import { eyes } from '/eye-track.js'
+import { passage, prepareMist } from '/portal.js'
 
 const root = document.documentElement
 const scene = document.querySelector('.scene')
-const shadow = document.querySelector('.shadow')
+const orbit = document.querySelector('.orbit')
 const paths = document.querySelector('#paths')
-const still = document.querySelector('.spirit img')
-const films = [...document.querySelectorAll('video')]
 const home = document.querySelector('.home')
 const pause = document.querySelector('#pause')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const canvas = document.querySelector('canvas')
 const ctx = canvas.getContext('2d')
-const names = ['wrap', 'unwrap']
 const tau = Math.PI * 2
-let active = 0, frameId = 0, lastFrame = -1, time = 0
-let paused = navigator.connection?.saveData === true, failed = false, signal = -Infinity
+let paused = navigator.connection?.saveData === true, signal = -Infinity
+let frameId, last = 0, time = 0, crossing = false
 let width, height, scale, left, top, route, destination, baseRadius
-let audio, passage, crossing
-let eye = [554,149]
 try { paused ||= localStorage.getItem('motion') === 'paused' } catch {}
 const moving = () => !paused && !reduced.matches && !document.hidden
 
@@ -93,7 +88,7 @@ function lightPath(progress, fade) {
 
 function paint(t) {
   ctx.clearRect(0,0,width,height)
-  if (reduced.matches || failed) return
+  if (reduced.matches) return
   ctx.globalCompositeOperation = 'lighter'
   for (const s of stars) {
     const drift = t*tau/370
@@ -109,6 +104,8 @@ function paint(t) {
   ctx.save()
   ctx.translate(left,top)
   ctx.scale(scale,scale)
+  orbit.style.transform = 'rotate('+t*360/370+'deg)'
+  glint(550,257,62+16*Math.sin(t*tau/74),.78)
   for (const side of [-1,1]) {
     const x = 550 + 169*side
     glint(x,294,22,1-snap)
@@ -142,143 +139,68 @@ function paint(t) {
   ctx.globalAlpha = 1
 }
 
-function sample() {
-  if (!moving()) return
-  const video = films[active]
-  const frame = Math.min(184, Math.floor(video.currentTime * 24))
-  if (video.readyState >= 2 && !video.paused && lastFrame !== frame) {
-    if (!video.classList.contains('playing')) {
-      films[1-active].classList.remove('playing')
-      video.classList.add('playing')
-      still.hidden = true
-    }
-    if (frame >= 63 && !films[1-active].src) prepare(1-active)
-    lastFrame = frame
-    time = active * 185 + frame
-    // The 1280px source maps to 960 units of the 1100-unit scene.
-    const track = eyes[names[active]]
-    const i = Math.floor(frame/4)
-    const pos = track[i]
-    if (pos) {
-      const next = track[i+1] || pos
-      const [x,y] = pos.map((v,k) => v+(next[k]-v)*(frame/4-i))
-      eye = [x*.75-65,y*.75-10]
-      shadow.style.transform = 'translate('+[(x*.75-65)/2.2+'%',(y*.75-10)/2.2+'%']+')'
-    }
-    if (!crossing) audio?.score(names[active],frame)
-    paint(time)
-  }
+function sample(now) {
+  if (!moving() || crossing) return
+  if (last) time = (time + Math.min(100, now-last)*.024)%370
+  last = now
+  paint(time)
   frameId = requestAnimationFrame(sample)
-}
-
-function prepare(index) {
-  const film = films[index]
-  film.preload = 'auto'
-  film.src = '/media/'+names[index]+'.mp4'
-}
-
-function fallback() {
-  failed = true
-  films.forEach(f => { f.pause(); f.classList.remove('playing') })
-  cancelAnimationFrame(frameId)
-  still.hidden = false
-  time = 0
-  shadow.style.transform = ''
-  paths.style.opacity = ''
-  ctx.clearRect(0,0,width,height)
-  pause.hidden = true
 }
 
 function sync() {
   cancelAnimationFrame(frameId)
+  last = 0
   root.classList.toggle('paused',paused || reduced.matches)
   window.dispatchEvent(new Event('ad:motion'))
-  pause.hidden = reduced.matches || failed
+  pause.hidden = reduced.matches
   pause.title = paused ? 'Resume motion' : 'Pause motion'
   pause.setAttribute('aria-label',pause.title)
   if (reduced.matches) {
     ctx.clearRect(0,0,width,height)
     paths.style.opacity = ''
-    lastFrame = -1
-  }
-  if (!moving() || failed) {
-    films.forEach(f => f.pause())
-    return
-  }
-  if (!films[active].src) prepare(active)
-  const video = films[active]
-  video.play().catch(error => {
-    if (video === films[active] && moving() && error.name !== 'AbortError') fallback()
-  })
-  frameId = requestAnimationFrame(sample)
+  } else if (moving()) frameId = requestAnimationFrame(sample)
 }
 
-films.forEach((video,index) => {
-  video.muted = true
-  video.addEventListener('error',fallback)
-  video.addEventListener('ended',() => {
-    if (index !== active) return
-    active = 1-active
-    lastFrame = -1
-    sync()
-  })
-})
-function traceHome() {
-  if (moving() && !failed) signal = performance.now()
+const controls = new AbortController()
+function listen(target,type,fn) {
+  target.addEventListener(type,fn,{signal:controls.signal})
 }
-home.addEventListener('pointerenter',traceHome)
-home.addEventListener('focus',traceHome)
-pause.addEventListener('click',() => {
+function traceHome() {
+  if (moving()) signal = performance.now()
+}
+listen(home,'pointerenter',traceHome)
+listen(home,'focus',traceHome)
+listen(pause,'click',() => {
   paused = !paused
   try { localStorage.setItem('motion',paused?'paused':'running') } catch {}
   sync()
 })
-reduced.addEventListener('change', sync)
-document.addEventListener('visibilitychange', sync)
-function resetPassage() {
-  if (!crossing) return
-  clearTimeout(crossing.timer)
-  crossing.clean?.()
-  crossing = null
-  root.classList.remove('departing')
-}
-window.addEventListener('pageshow', event => {
-  if (!event.persisted) return
-  resetPassage()
-  try { paused = localStorage.getItem('motion') === 'paused' || navigator.connection?.saveData === true } catch {}
-  sync()
+listen(reduced,'change',sync)
+listen(document,'visibilitychange',sync)
+listen(window,'pageshow',event => { if (event.persisted) sync() })
+listen(window,'popstate',() => {
+  if (location.pathname==='/') location.reload()
 })
-home.addEventListener('click', event => {
+listen(home,'click',event => {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-  if (crossing) { event.preventDefault(); return }
-  const source = films.find(v => v.classList.contains('playing')) || still
-  try {
-    sessionStorage.removeItem('adhammer.portal')
-    sessionStorage.setItem('adhammer.arrival','seen')
-  } catch { return }
-  if (!moving() || !passage || failed || (source===still && !still.naturalWidth)) return
+  try { sessionStorage.setItem('adhammer.arrival','seen') } catch {}
+  if (!moving() || !Element.prototype.animate) return
   event.preventDefault()
-  const trip = crossing = {}
-  const go = () => {
-    if (crossing!==trip || trip.sent) return
-    trip.sent = true
-    clearTimeout(trip.timer)
-    location.assign(home.href)
-    trip.timer = setTimeout(resetPassage, 4000)
-  }
-  trip.timer = setTimeout(go,2100)
+  if (crossing) return
+  crossing = true
+  cancelAnimationFrame(frameId)
   root.classList.add('departing')
-  try {
-    trip.clean = passage({source,scene,eye:()=>eye,go})
-  } catch {
-    go()
-  }
+  passage(scene, () => {
+    controls.abort()
+    resize.disconnect()
+    canvas.width = canvas.height = 1
+  }).catch(() => location.replace('/'))
 })
-import('/portal.js').then(module => { passage = module.passage }).catch(() => {})
 layout()
 const resize = new ResizeObserver(layout)
 for (const element of [canvas, scene, home, document.querySelector('h1')]) resize.observe(element)
 sync()
-import('/sound.js').then(module => { audio = module }).catch(() => {
-  document.querySelector('#sound').hidden = true
-})
+if (moving()) {
+  if (window.requestIdleCallback) requestIdleCallback(prepareMist,{timeout:1200})
+  else setTimeout(prepareMist,250)
+}
