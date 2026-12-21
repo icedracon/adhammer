@@ -2843,7 +2843,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="cat-1" class="sheet chapter" aria-labelledby="cat-1-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>01</span>Privileged access and groups</a>
   <span class="mobile-id">P-DcsyncPath</span><h2 id="cat-1-title">Paths to Domain Admins</h2>
-  <p class="lead">Who could change membership in a privileged group before the fix?</p></div>
+  <p class="lead">Who could change membership in a privileged group before the fix? <a href="knowledge/privileged-groups.html" aria-label="Read the Privileged groups guide">Field&nbsp;guide&nbsp;↗</a></p></div>
 
   <div class="worked">
     <div class="key"><code><a href="#check-P-DcsyncPath">P-DcsyncPath</a></code> <span>Direct control path to Tier-0 detected</span><small>Original sample</small></div>
@@ -2945,7 +2945,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="cat-2" class="sheet chapter" aria-labelledby="cat-2-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>02</span>Passwords and accounts</a>
   <span class="mobile-id">A-PrivPwdNeverExpires</span><h2 id="cat-2-title">Privileged accounts with non-expiring passwords</h2>
-  <p class="lead">Whose password has no expiry date?</p></div>
+  <p class="lead">Whose password has no expiry date? <a href="knowledge/password-policy.html" aria-label="Read the Password policy guide">Field&nbsp;guide&nbsp;↗</a></p></div>
 
   <div class="worked">
     <div class="key"><code><a href="#check-A-PrivPwdNeverExpires">A-PrivPwdNeverExpires</a></code> <span>Privileged accounts with non-expiring passwords</span><small>Sample rescan</small></div>
@@ -3055,7 +3055,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="cat-3" class="sheet chapter" aria-labelledby="cat-3-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>03</span>Kerberos and service accounts</a>
   <span class="mobile-id">P-KerberoastAdmin</span><h2 id="cat-3-title">Kerberos and <span class="together">service-account</span> checks</h2>
-  <p class="lead">Does svc-backup still need admin rights and a service principal name?</p></div>
+  <p class="lead">Does svc-backup still need admin rights and a service principal name? <a href="knowledge/kerberos-service-accounts.html" aria-label="Read the Kerberos service accounts guide">Field&nbsp;guide&nbsp;↗</a></p></div>
 
   <div class="worked">
     <div class="key"><code><a href="#check-P-KerberoastAdmin">P-KerberoastAdmin</a></code> <span>Privileged accounts are Kerberoastable (SPN + adminCount=1)</span><small>Sample rescan</small></div>
@@ -3133,7 +3133,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="cat-4" class="sheet chapter lit-page" aria-labelledby="cat-4-title" >
   <div class="split"><div class="chapter-head"><a class="chapter-no" href="#checks"><span>04</span>Delegation</a>
   <span class="mobile-id">P-UnconstrainedDelegation</span><h2 id="cat-4-title">Unconstrained delegation on computers that are not domain controllers</h2>
-  <p class="lead">Should SRV-FILE01 be trusted to act for any user?</p></div></div>
+  <p class="lead">Should SRV-FILE01 be trusted to act for any user? <a href="knowledge/kerberos-delegation.html" aria-label="Read the Kerberos delegation guide">Field&nbsp;guide&nbsp;↗</a></p></div></div>
 
   <div class="worked">
     <div class="key"><code><a href="#check-P-UnconstrainedDelegation">P-UnconstrainedDelegation</a></code> <span>Unconstrained delegation on non-DC principals</span><small>Original sample</small></div>
@@ -3218,7 +3218,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="cat-5" class="sheet chapter" aria-labelledby="cat-5-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>05</span>Certificates and key credentials</a>
   <span class="mobile-id">A-WeakCertKeySize</span><h2 id="cat-5-title">AD CS templates and key credentials</h2>
-  <p class="lead">Review <a href="#check-A-AdcsEsc">enrollment permissions and certificate mappings</a>, then check template key sizes against policy.</p></div>
+  <p class="lead">Review <a href="#check-A-AdcsEsc">enrollment permissions and certificate mappings</a>, then check template key sizes against policy. <a href="knowledge/ad-cs-certificate-templates.html" aria-label="Read the AD CS templates guide">Field&nbsp;guide&nbsp;↗</a></p></div>
 
   <div class="worked">
     <div class="key"><code><a href="#check-A-WeakCertKeySize">A-WeakCertKeySize</a></code> <span>Cert template with weak key size (&lt; 2048)</span></div>
@@ -3264,7 +3264,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="cat-6" class="sheet chapter" aria-labelledby="cat-6-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>06</span>Domain configuration and LDAP</a>
   <span class="mobile-id">A-MachineAccountQuota</span><h2 id="cat-6-title">Who can join computers to the domain?</h2>
-  <p class="lead">How many computer accounts does the domain quota allow?</p></div>
+  <p class="lead">How many computer accounts does the domain quota allow? <a href="knowledge/machine-account-quota.html" aria-label="Read the Domain joins and quotas guide">Field&nbsp;guide&nbsp;↗</a></p></div>
 
   <div class="worked">
     <div class="key"><code><a href="#check-A-MachineAccountQuota">A-MachineAccountQuota</a></code> <span>ms-DS-MachineAccountQuota != 0 (any user can join computers)</span><small>Sample rescan</small></div>
@@ -3320,7 +3320,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="cat-7" class="sheet chapter lit-page" aria-labelledby="cat-7-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>07</span>Account lifecycle and hygiene</a>
   <span class="mobile-id">S-Inactive</span><h2 id="cat-7-title">Old logon timestamps and krbtgt password age</h2>
-  <p class="lead">Which dates need a closer look?</p></div>
+  <p class="lead">Which dates need a closer look? <a href="knowledge/inactive-accounts.html" aria-label="Read the Inactive accounts guide">Field&nbsp;guide&nbsp;↗</a></p></div>
   <div class="timeline">
     <div class="scale-title"><strong>Sample ages on 18 May 2025</strong> <small>At 180 days, the krbtgt check applies. The logon check applies after 180 days. Replication can lag.</small></div>
     <div class="axis">
@@ -3429,7 +3429,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="cat-8" class="sheet chapter" aria-labelledby="cat-8-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>08</span>Domain and forest trusts</a>
   <span class="mobile-id">T-SidFiltering</span><h2 id="cat-8-title">SID filtering on external trusts</h2>
-  <p class="lead">What crosses the forest boundary?</p></div>
+  <p class="lead">What crosses the forest boundary? <a href="knowledge/active-directory-trusts.html" aria-label="Read the Domain and forest trusts guide">Field&nbsp;guide&nbsp;↗</a></p></div>
 
   <div class="worked">
     <div class="key"><code><a href="#check-T-SidFiltering">T-SidFiltering</a></code> <span>Trust does not enforce SID filtering</span></div>
@@ -3685,7 +3685,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
     </figcaption>
   </figure>
 
-  <p><a href="/">ADhammer</a> · MIT licence · Rust · Read-only audit · <a href="https://github.com/icedracon/adhammer" rel="noreferrer">Source on GitHub</a></p>
+  <p><a href="/">ADhammer</a> · <a href="knowledge/">Knowledge</a> · MIT licence · Rust · Read-only audit · <a href="https://github.com/icedracon/adhammer" rel="noreferrer">Source on GitHub</a></p>
 </footer>
 </body>
 </html>

@@ -3,6 +3,7 @@
 > Explore hidden access paths in Active Directory. Compare sample audits, explore attack techniques and browse 60 read-only checks.
 
 - [ADhammer](https://adhammer.dev/)
+- [Active Directory audit guides](https://adhammer.dev/knowledge/)
 - [Audit guide](https://adhammer.dev/guide.html)
 - [Sample audit report](https://adhammer.dev/sample/original.html)
 - [Sample rescan report](https://adhammer.dev/sample/rescan.html)
