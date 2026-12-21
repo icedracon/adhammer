@@ -1,0 +1,30 @@
+#sound{
+ position:fixed;z-index:10;top:clamp(17px,3.45svh,44px);right:calc(var(--side) + 51px);
+ height:42px;width:123px;border-radius:32px;border:1px solid #bad3ea55;
+ color:#dcecff;background:#060b13d9;backdrop-filter:blur(8px);
+ font-size:13px;font-weight:520;gap:8px
+}
+#sound svg{width:19px;height:19px;flex:none;stroke-width:1.6;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#sound[aria-pressed=true]{color:#b4e4ff;border-color:#90d9ff99;background:#10273ae6}
+#sound[aria-pressed=true] .silent,#sound[aria-pressed=false] .audible{display:none}
+#sound:hover{border-color:#c6e8ff;color:white}
+#sound:focus-visible{outline:2px solid #c6e8ff;outline-offset:3px}
+body:has(#sound:not([hidden])) header{padding-right:calc(var(--side) + 194px)}
+#pause[hidden]+#sound{right:var(--side)}
+.entering #sound{z-index:31;left:var(--side);right:auto;top:clamp(16px,3.4svh,48px)}
+@media(max-width:920px){
+ html:not(.entering) #sound{width:42px}
+ html:not(.entering) #sound span{display:none}
+ body:has(#sound:not([hidden])) header{padding-right:calc(var(--side) + 106px)}
+}
+@media(max-width:670px){
+ html:not(.entering) #sound{width:38px;height:38px;right:calc(var(--side) + 46px)}
+ html:not(.entering) #pause[hidden]+#sound{right:var(--side)}
+ body:has(#sound:not([hidden])) header{padding-right:calc(var(--side) + 96px)}
+}
+@media(max-width:365px),(min-width:436px) and (max-width:490px){
+ header .brand{font-size:17px;gap:.3em}
+ header .brand .dragon-mark{width:39px}
+ header nav{gap:9px}
+ header nav .audit{padding-inline:.65em}
+}

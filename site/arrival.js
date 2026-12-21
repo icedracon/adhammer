@@ -1,3 +1,5 @@
+import {score,endIntro} from './sound.js'
+
 const unit=x=>Math.min(1,Math.max(0,x))
 const ramp=(a,b,t)=>{const k=unit((t-a)/(b-a));return k*k*(3-2*k)}
 const mix=(a,b,t)=>a+(b-a)*t
@@ -203,6 +205,7 @@ export function entrance(player,still){
   const showSite=()=>{
    if(uncovered)return
    uncovered=true
+   endIntro(finalFrame<105)
    gate.dataset.phase='opening'
    root.classList.remove('entering')
    player.replay()
@@ -224,7 +227,10 @@ export function entrance(player,still){
   }
   stop=done
   on(skip,'click',done)
-  on(document,'keydown',e=>{if(['Escape','Enter',' ','Tab','PageDown','ArrowDown','End'].includes(e.key))done()})
+  on(document,'keydown',e=>{
+   if(e.target.closest?.('#sound')&&['Enter',' '].includes(e.key))return
+   if(['Escape','Enter',' ','PageDown','ArrowDown','End'].includes(e.key))done()
+  })
   on(window,'wheel',done,{passive:true})
   on(window,'touchmove',done,{passive:true})
   on(window,'hashchange',done)
@@ -246,6 +252,7 @@ export function entrance(player,still){
      if(frame!==finalFrame){
       gate.dataset.phase=frame<58?'approach':frame<77?'look':frame<105?'breath':'covered'
       fx.paint(film,frame)
+      score('arrival',frame)
       finalFrame=frame
      }
      if(frame>=105){

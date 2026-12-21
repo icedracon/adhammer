@@ -67,6 +67,7 @@
 #map21[data-scan="rescan"] .edge-state{bottom:0;transform:translate(-50%,50%);color:#c2cace}
 </style>
 <link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="matrix.css">
+<link rel="stylesheet" href="sound.css">
 <script type="module" src="atlas.js"></script>
 <noscript><style>.switch,.tech,#spokes{display:none}.wheel{display:block}#routes{padding:30px 0;line-height:2}</style></noscript>
 </head>
@@ -75,6 +76,10 @@
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><filter id="inkOnly" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 2.5 2.5 2.5 0 -.02"/></filter></defs></svg>
 <a class="skip" href="#fix">Skip to the paths</a>
 <button id="pause" hidden type="button" aria-label="Pause motion" title="Pause motion"><i></i></button>
+<button id="sound" type="button" hidden aria-label="Sound" aria-pressed="false" title="Sound off">
+ <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="silent" d="M16 10l5 5m0-5-5 5"/><path class="audible" d="M15 8.5a5 5 0 010 7M18 5a9 9 0 010 14"/></svg>
+ <span>Sound off</span>
+</button>
 <div id="arrival" aria-label="ADhammer introduction" role="region">
  <canvas aria-hidden="true"></canvas>
  <button id="skip-intro" type="button">Skip intro <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 6-8 6zM16 4v12"/></svg></button>

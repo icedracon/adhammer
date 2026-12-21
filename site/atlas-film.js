@@ -1,3 +1,4 @@
+import {score} from './sound.js'
 import {attention} from './glance.js'
 import {valley} from './aerie.js'
 import {constellation} from './particles.js'
@@ -48,7 +49,7 @@ function behaviour(){
   return {next,request(){requested=true}}
 }
 
-// The soundless video clock drives the lettering. No page position enters the player's state.
+// Lettering and sound follow the displayed frame, independently of scroll position.
 export function cinema(still){
   const root=document.documentElement
   const stage=document.createElement('div')
@@ -141,6 +142,7 @@ export function cinema(still){
     lastFrame=f
     const clip=v.dataset.clip
     place(v,f)
+    score(clip,f,first)
     // Each of these takes reaches its counterpart at frame 184 then starts drifting again.
     if(f>=184&&(clip==='watch'||clip==='settle'||clip==='rise'||clip==='dream')){
       waiting=true

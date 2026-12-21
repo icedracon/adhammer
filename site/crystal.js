@@ -1,3 +1,4 @@
+import {story} from './sound.js'
 import {slot,drawRoutes} from './ward.js'
 
 const shape=`<svg class="prism" viewBox="0 0 520 352" preserveAspectRatio="none" aria-hidden="true">
@@ -141,6 +142,7 @@ export function mountCrystal(paths,choose){
  function mode(after){
   const {index,area}=current,p=paths[index]
   const key=p.from==='File server'?p.to:p.from
+  if(current.after!==after)story(after?p.stays?'open':'closed':'before')
   current.after=after
   panel.dataset.phase=after?p.stays?'open':'closed':'before'
   thread.classList.toggle('warm',p.stays&&after)
@@ -173,6 +175,7 @@ export function mountCrystal(paths,choose){
    sequence.append(li)
   })
   stop()
+  current.after=undefined
   mode(still())
   if(!still()){
    auto=true
@@ -192,6 +195,7 @@ export function mountCrystal(paths,choose){
   prompt.setAttribute('aria-label','Inspect the sample paths')
   for(const b of buttons)b.removeAttribute('aria-pressed')
   for(const el of [trigger,beacon,prompt])el.setAttribute('aria-expanded','false')
+  story('stop')
   window.dispatchEvent(new Event('ad:look-end'))
   geometry()
   if(focus){
@@ -256,7 +260,7 @@ export function mountCrystal(paths,choose){
  }
  document.addEventListener('keydown',e=>{if(current&&e.key==='Escape'){e.preventDefault();close(true)}})
  document.addEventListener('click',e=>{
-  if(!current||panel.contains(e.target)||e.target.closest('#node-controls,.crystal-open,.heart-hit,#routes,#pause'))return
+  if(!current||panel.contains(e.target)||e.target.closest('#node-controls,.crystal-open,.heart-hit,#routes,#pause,#sound'))return
   close()
  },true)
  addEventListener('ad:motion',()=>{
