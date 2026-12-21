@@ -1,0 +1,51 @@
+#fix #scan-path .links > i:nth-child(2) {
+  transform:none;
+  opacity:0;
+  background:var(--warm);
+}
+#fix.original #scan-path .links > i:nth-child(2) { opacity:1 }
+
+/* The old split stroke and cooling overlays would obscure the surviving membership. */
+#fix #scan-path .links > i:nth-child(2)::before,
+#fix #scan-path .links > i:nth-child(2)::after,
+#fix #scan-path .links > i:last-child::after,
+#fix #scan-path .stop:nth-of-type(n+3) > i::after { content:none }
+
+#fix #scan-path .links > i:last-child,
+#fix #scan-path .stop:nth-of-type(n+3) > i {
+  background:#ffab71;
+  box-shadow:0 0 0 .5px #f59759,0 0 6px #ff873942;
+}
+#fix #scan-path .links > i:last-child { border-top:2px solid #ffab71 }
+#fix #scan-path .stop:nth-of-type(n+3) > b { color:#ffd3b1 }
+
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes remove-grant {
+    from { opacity:1 }
+    to { opacity:0 }
+  }
+  @keyframes live-membership {
+    40% { border-color:#fff1d8; box-shadow:0 0 0 1px #ffc18d,0 0 11px #ff8a46aa }
+  }
+  html:not(.paused) #fix.waiting #scan-path .links > i:nth-child(2) { opacity:1 }
+  html:not(.paused) #fix.entering:not(.original) #scan-path .links > i:nth-child(2) {
+    animation:remove-grant 240ms ease-out var(--carry,0ms) both;
+  }
+  html:not(.paused) #fix.settled #scan-path .links > i:nth-child(2) {
+    transition:opacity 240ms ease-out;
+  }
+  @media (forced-colors:none) {
+    html:not(.paused) #fix:is(.entering,.settled):not(.original) #scan-path .links > i:last-child {
+      animation:live-membership 320ms ease-in-out calc(var(--carry,0ms) + 180ms) 1;
+    }
+  }
+}
+
+@media (forced-colors:active) {
+  #fix #scan-path .links > i:nth-child(n),
+  #fix #scan-path .stop:nth-of-type(n) > i {
+    background:CanvasText;
+    border-color:CanvasText;
+    box-shadow:none;
+  }
+}

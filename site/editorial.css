@@ -1,0 +1,78 @@
+.sheet.chapter {
+  --light-x:18%;
+  --before-example:1.55em;
+  --after-example:2.45em;
+}
+.sheet.chapter:is(#cat-2,#cat-4,#cat-6,#cat-8) {
+  --light-x:82%;
+  --before-example:2.35em;
+  --after-example:1.65em;
+}
+.chapter:not(.lit-page) {
+  background-image:radial-gradient(ellipse 54% 19em at var(--light-x) var(--light-y,0px),#ffe3bb0c,transparent);
+}
+.chapter .worked {
+  margin-block:var(--before-example) var(--after-example);
+  border-color:#57534d;
+}
+.chapter .worked .key { border-color:#484641 }
+.chapter .worked .key small { color:#d3c7b6 }
+.chapter .worked .when dd { color:#c6c6c6 }
+.chapter .worked .found dt { color:#e5e3df }
+.chapter .worked .found dd { line-height:1.52 }
+.chapter .worked :is(.key > span,.branch > div,.pair > dd,.quota > code) {
+  min-inline-size:0;
+  overflow-wrap:anywhere;
+}
+.chapter .worked .branch { row-gap:1.15em }
+.chapter .worked .route { line-height:1.65 }
+
+/* Catalogue verification precedes optional scan rows and has no class of its own. */
+.chapter .worked .verify > dt,
+.chapter .check > dl > .pair:nth-child(5) > dt,
+#findings .remaining dl > .pair:last-child > dt {
+  position:relative;
+  color:#f2ca89;
+}
+.chapter .worked .verify > dt::before,
+.chapter .check > dl > .pair:nth-child(5) > dt::before,
+#findings .remaining dl > .pair:last-child > dt::before {
+  content:"";
+  position:absolute;
+  inset-inline-start:-.67em;
+  inset-block-start:.18em;
+  height:1em;
+  border-inline-start:2px solid currentColor;
+}
+
+#report .excerpt h3 { flex-wrap:wrap; gap:.3em .75em }
+#report .excerpt b { white-space:normal; text-wrap:pretty }
+#report .excerpt code { color:#ceced0; overflow-wrap:anywhere }
+#report .excerpt code.sync { color:#fff; line-height:1.8 }
+#report .sync mark { white-space:nowrap }
+#report .compare > a { text-align:center; text-wrap:balance }
+
+@media (min-width:761px) {
+  @supports (grid-template-rows:subgrid) {
+    /* Both AddMember lines occupy row four, even if the HTML description wraps. */
+    #report .compare { row-gap:0 }
+    #report .excerpt {
+      display:grid;
+      grid-template-columns:minmax(0,1fr);
+      grid-template-rows:subgrid;
+      grid-row:span 7;
+    }
+    #report .excerpt > :nth-child(2) { min-height:0; align-self:end }
+    #report .compare > a { margin-top:1.4em }
+  }
+}
+@media (max-width:760px) {
+  .sheet.chapter { --light-y:calc(var(--stage) / 1.42) }
+  .chapter .worked {
+    margin-block:calc(var(--before-example) * .8) calc(var(--after-example) * .85);
+  }
+  .chapter .chapter-no { max-inline-size:100% }
+  .chapter .chapter-no > span { flex:none }
+  #report .compare { gap:1em }
+  #report .excerpt b { padding-bottom:.45em }
+}

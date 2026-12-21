@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070707">
+  <meta name="robots" content="noindex">
+  <title>Page not found | ADhammer</title>
+  <link rel="icon" type="image/png" href="/assets/adhammer.png">
+<link rel="apple-touch-icon" href="/assets/adhammer.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --warm: #ffb943;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #070707;
+      color: #fafafa;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      background: radial-gradient(ellipse at 62% -30%, #212121, #070707 58%);
+    }
+    header, a { font-weight: 700; letter-spacing: -.035em }
+    header { display:flex; align-items:center; gap:.2em; padding:3vh 5vw; font-size:clamp(19px, 2.15vw, 33px) }
+    header .dragon-mark { width:clamp(45px,2.58em,72px); height:auto; mix-blend-mode:screen; filter:brightness(1.46) saturate(1.18); margin:-.4em 0 -.4em -.3em }
+    main {
+      position: relative;
+      isolation: isolate;
+      align-self: center;
+      padding: 4rem 5vw 14vh;
+    }
+    svg {
+      position: absolute;
+      z-index: -1;
+      width: 51%;
+      right: 0;
+      top: 42%;
+      transform: translateY(-50%);
+      fill: none;
+      stroke: #b1b1b1;
+      stroke-width: 2;
+    }
+    circle { fill: var(--warm); stroke: none; filter: drop-shadow(0 0 9px #ff9700) }
+    p { margin: 0; color: var(--warm); font: 1.2rem Consolas, "SFMono-Regular", monospace }
+    h1 {
+      margin: .22em 0 .52em;
+      font-size: clamp(3rem, 7.6vw, 9rem);
+      line-height: .95;
+      font-weight: 720;
+      letter-spacing: -.054em;
+    }
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: .45em;
+      padding: .48em 1.03em .56em;
+      font-size: clamp(18px, 1.8vw, 28px);
+      border-radius: .4em;
+      text-decoration: none;
+      color: #070707;
+      background: #fafafa;
+    }
+    a:hover { background: #dfdfdf }
+    a:focus-visible { outline: 2px solid white; outline-offset: 5px }
+    @media (max-width: 700px) {
+      main { padding: 8rem 6vw 10vh }
+      svg { width: min(64%, 300px); top: 4rem }
+    }
+  </style>
+</head>
+<body>
+  <header><img class="dragon-mark" src="/assets/adhammer.png" width="54" height="54" alt="">ADhammer</header>
+  <main>
+    <svg viewBox="0 0 720 460" aria-hidden="true">
+      <path d="M730 38C415 38 549 320 316 320S133 47 337 130"/>
+      <path d="M401 158C620 279 342 431 54 431" opacity=".52"/>
+      <circle cx="337" cy="130" r="6"/>
+      <circle cx="401" cy="158" r="6"/>
+    </svg>
+    <p>404</p>
+    <h1>Page not<br>found.</h1>
+    <a href="/"><span aria-hidden="true">←</span> Back home</a>
+  </main>
+</body>
+</html>

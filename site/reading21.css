@@ -1,0 +1,38 @@
+#reference > .sheet,
+#end.sheet {
+  --reading-gutter:max(clamp(64px,6vw,96px),env(safe-area-inset-left),env(safe-area-inset-right));
+  --reading-clearance:calc(3.4vh + 52px);
+  width:100%;
+  max-width:calc(68rem + 2 * var(--reading-gutter));
+  margin-inline:auto;
+  padding-inline:var(--reading-gutter);
+  padding-block:max(var(--reading-clearance),clamp(4rem,5.5vw,7rem)) clamp(3.5rem,5.5vw,7rem);
+}
+
+#reference > .sheet + .sheet::after { content:none }
+#reference > .sheet .lead { max-width:62ch }
+#reference > .sheet :is(.check,details,h2,h3,a,button,input,summary,[id]),
+#end.sheet :is(a,h2) {
+  scroll-margin-top:var(--reading-clearance);
+}
+
+#end.sheet {
+  align-items:center;
+  text-align:center;
+  padding-bottom:max(4rem,env(safe-area-inset-bottom));
+}
+#end .finale figcaption { justify-items:center }
+
+@media (max-width:760px) {
+  #reference > .sheet,
+  #end.sheet {
+    --reading-gutter:max(5%,env(safe-area-inset-left),env(safe-area-inset-right));
+    --reading-clearance:max(60px,calc(3.4vh + 48px));
+    --light-y:var(--reading-clearance);
+    z-index:5;
+    max-width:100%;
+    min-height:auto;
+    padding-block:var(--reading-clearance) clamp(2rem,6vw,3rem);
+  }
+  #end.sheet { padding-bottom:calc(3rem + env(safe-area-inset-bottom)) }
+}

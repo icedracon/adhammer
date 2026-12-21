@@ -1,0 +1,64 @@
+#companion {
+  position:fixed;inset:0;pointer-events:none;z-index:1;overflow:clip;
+  mix-blend-mode:screen;contain:strict;isolation:isolate;
+  mask-image:radial-gradient(ellipse 42% 43% at 50% 37%,#0005 0%,#000b 43%,#000 78%);
+}
+#companion video{
+  position:absolute;top:0;left:0;display:block;width:100%;height:auto;max-width:none;
+  transform-origin:0 0;aspect-ratio:16/9;filter:saturate(.72);
+  mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(transparent,#000 8%,#000 90%,transparent);
+  mask-composite:intersect;
+}
+#companion video:not([data-current]){visibility:hidden}
+html.has-life #departure,html.has-life #vapor{visibility:hidden}
+#ambient[data-book] #forms {display:none}
+#scene #tags span{text-shadow:0 1px 5px #000,0 0 12px #000}
+#scene #thread{filter:drop-shadow(0 0 10px #ffb94345)}
+@media(prefers-reduced-motion:reduce){#companion{display:none}}
+.sheet .gather-word[data-cinema]{color:var(--ice)}
+.sheet .gather-word[data-cinema] .glyph,#question .gather-word[data-cinema] .glyph {
+  position:relative;
+  --ink:1;
+  --flare:0;
+  --lift:calc((1 - var(--ink)) * var(--drift,0) * .013em);
+  color:color-mix(in srgb,#f2f9ff,var(--ice) calc(var(--ink)*100%));
+  text-shadow:0 0 calc(var(--flare)*.42em) rgb(152 213 253 / calc(var(--flare)*.55));
+}
+.sheet .gather-word[data-cinema] .glyph::after,#question .gather-word[data-cinema] .glyph::after {
+  content:attr(data-letter) / "";
+  position:absolute;left:0;top:0;
+  transform:translate3d(calc(.26em*(1 - var(--ink))*var(--side)),var(--lift),0);
+  color:transparent;
+  -webkit-text-stroke:.021em #bce1ff;
+  opacity:calc(var(--echo,.34) * var(--flare));
+  pointer-events:none;
+}
+#report .sync mark { text-shadow:0 0 .5em rgb(255 180 70 / var(--spark,0));color:var(--ice);border-bottom:1px solid #e4a85088 }
+#question .gather-word[data-cinema] .glyph {
+  color:color-mix(in srgb,var(--ice),#f9fdff calc(var(--flare)*100%));
+  --lift:calc(.10em * (1 - var(--ink)));
+  --echo:.38;
+}
+html:not(.paused) #scene #question .gather-word[data-cinema] .glyph { animation:none }
+#fix .verdict:not(:has(.gather-word)) {color:#f2f9ff}
+#cat-4 h2 {text-wrap:balance}
+@media (min-width:761px) {
+  .chapter .worked .key code { flex:none;white-space:nowrap }
+  .chapter .worked .key { flex-wrap:wrap;gap:.65em 1.25em }
+  .chapter .worked .key span {flex:1 1 17ch}
+}
+@media(max-width:760px){
+  #fix .broken strong {top:4.6em}
+  #fix .broken {min-height:7.2em}
+  #report .sync mark {color:var(--ice)!important}
+}
+html.paused .sheet .gather-word[data-cinema] .glyph:not([style*="--ink:"]) {color:var(--ice)}
+#end .finale strong .gather-word {font:inherit;letter-spacing:inherit}
+#end .finale strong .gather-word[data-beat] {color:var(--ice)}
+@media(prefers-reduced-motion:reduce){
+  .sheet .gather-word[data-cinema] .glyph {color:inherit;text-shadow:none}
+  .sheet .gather-word[data-cinema] .glyph::after{content:none}
+}
+@media (max-width:760px){
+  .sheet,#question {--echo:.34}
+}

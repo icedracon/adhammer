@@ -1,0 +1,114 @@
+:root {
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-in-out:cubic-bezier(.77,0,.175,1);
+  --line:420ms;
+  --opening:240ms;
+  --edge:220ms;
+  --call:180ms;
+  --final:300ms;
+  --gap:400ms;
+  --toggle:120ms;
+  --stagger:40ms;
+  --row-stagger:35ms;
+  --row:220ms;
+  --group:260ms;
+  --spot:160ms;
+  --wipe:200ms;
+  --rule-time:180ms;
+  --rise:.11em;
+  --drift:9px;
+  --lift:6px;
+}
+.mask { display:block; overflow:clip; padding-block:.085em; margin-block:-.085em }
+.mask>span { display:block }
+@keyframes rise { from { opacity:.55; transform:translateY(var(--rise)) } }
+@keyframes settle { from { opacity:.78; transform:translateY(var(--drift)) } }
+@keyframes row { from { opacity:.84; transform:translateY(var(--lift)) } }
+@keyframes wipe { from { clip-path:inset(0 100% 0 0) } to { clip-path:inset(0) } }
+@keyframes draw { from { transform:scaleX(0) } }
+@keyframes focus {
+  from { transform:translateY(var(--rise)); text-shadow:0 0 .16em #ffb943cc,0 0 .04em #ffe5ab }
+  to { transform:translateY(0); text-shadow:0 0 .16em transparent,0 0 .04em transparent }
+}
+@keyframes explain { from { opacity:0; transform:translateY(6px) } }
+@keyframes highlight { from { opacity:0; clip-path:inset(0 100% 0 0) } to { opacity:1; clip-path:inset(0) } }
+@keyframes verdict {
+  from { text-shadow:0 0 .13em #ffb94380 }
+  to { text-shadow:0 0 .13em transparent }
+}
+@keyframes sever { from { transform:scaleX(1) } to { transform:scaleX(0) } }
+@keyframes replace-stroke {
+  from { visibility:hidden; color:transparent }
+  to { visibility:visible; color:var(--warm) }
+}
+@keyframes cool { from { opacity:1 } to { opacity:0 } }
+@keyframes replace-link { from { opacity:0 } to { opacity:1 } }
+@keyframes card { from { transform:translateY(8px) } }
+@keyframes threshold { from { transform:scaleY(0) } }
+@property --sweep-day { syntax:"<number>"; inherits:true; initial-value:180 }
+@keyframes sweep { from { --sweep-day:180 } to { --sweep-day:420 } }
+@keyframes stack-link { from { clip-path:inset(0 0 100%) } to { clip-path:inset(0) } }
+@keyframes count { from { transform:translateY(var(--lift)) scale(.97); opacity:.85 } }
+.entering mark[data-ink]::after {
+  content:attr(data-ink) / ""; position:absolute; inset:0; color:var(--warm); text-indent:0;
+  background:var(--paper); pointer-events:none;
+}
+#cat-3 mark[data-ink]::after { background:#0c0c0c }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.paused) #scene.start #question .mask span { --rise:8px; animation:rise var(--opening) var(--ease-out) both }
+  html:not(.paused) #scene.start #question .mask+ .mask span { animation-delay:var(--stagger) }
+  .call #action { animation:row var(--call) var(--ease-out) both }
+  .read #entry::after { animation:wipe var(--wipe) var(--ease-out) both }
+  .tracing:not(.arrival) #answer .mask span { opacity:.36; transform:translateY(var(--rise)) }
+  .arrival #answer .mask span { animation:focus 180ms var(--ease-out) }
+  .tracing:not(.arrival) :is(#answer>span:last-child,.support) { opacity:0 }
+  .arrival :is(#answer>span:last-child,.support) { animation:explain 180ms var(--ease-out) 100ms both }
+  #fix { --carry:0ms }
+  #fix.carrying { --carry:600ms }
+  .carrying .links { animation:replace-link 12ms var(--ease-out) calc(var(--carry) - 12ms) backwards }
+  .waiting .links i:nth-child(2),.waiting .links i::after,.waiting .stop i::after { opacity:1 }
+  .waiting .broken strong { opacity:0 }
+  .entering .verdict { animation:verdict var(--wipe) var(--ease-out) var(--carry) both }
+  .entering .links i:nth-child(2) { background:none; opacity:1 }
+  .entering .links i:nth-child(2)::before,.entering .links i:nth-child(2)::after {
+    content:""; position:absolute; inset:0 50% 0 0; background:var(--warm); opacity:1; box-shadow:none;
+    transform-origin:left; animation:sever calc(var(--gap) / 2) var(--ease-out) var(--carry) both;
+  }
+  .entering .links i:nth-child(2)::after { inset:0 0 0 50%; transform-origin:right }
+  .entering .links i:not(:nth-child(2))::after,.entering .stop i::after { animation:cool 180ms var(--ease-out) calc(var(--carry) + 220ms) both }
+  .entering .broken strong { background:var(--paper); animation:replace-stroke 130ms var(--ease-out) var(--carry) both }
+  .entering .remaining details[open] mark::before { animation:highlight var(--spot) var(--ease-out) both }
+  .entering .remaining details:not([open]) { animation:row var(--row) var(--ease-out) min(calc(var(--i,0)*var(--row-stagger)),140ms) both }
+  :is(.primed,.entering) .stat { animation:count 320ms var(--ease-out) }
+  .entering nav::before,.entering .questions::before { animation:draw var(--rule-time) var(--ease-out) }
+  :is(.primed,.entering):not(#cat-3,#cat-7) .chapter-head .lead { animation:settle var(--group) var(--ease-out) }
+  .entering:not(#cat-3) .worked mark::before,
+  .entering .trust .diagram span { animation:highlight var(--spot) var(--ease-out) 60ms both }
+  .entering:not(#cat-3) .worked mark::before { opacity:1 }
+  #cat-3.waiting:not(.primed) :is(.worked,.catalogue) { transform:translateY(8px) }
+  #cat-3.primed :is(.worked,.catalogue) { animation:card 220ms var(--ease-out) }
+  :is(.waiting,.entering) mark[data-ink] { color:#eee }
+  .waiting .bridge { opacity:0 }
+  #cat-3.entering mark::after { animation:wipe 280ms var(--ease-out) both }
+  .waiting .limit::before { transform:scaleY(0) }
+  .waiting .axis .marker { --lit:.4 }
+  .entering .limit::before { animation:threshold var(--rule-time) var(--ease-out) both }
+  .entering .axis { animation:sweep 500ms var(--ease-in-out) var(--rule-time) both }
+  .entering .axis::before {
+    content:""; position:absolute; left:calc(100% * 180 / 420); right:0; top:calc(100% - 1px); height:3px;
+    --tip:calc(100% * (var(--sweep-day) - 180) / 240);
+    background:linear-gradient(90deg,transparent calc(var(--tip) - 7em),var(--warm) var(--tip),transparent var(--tip));
+    opacity:sign(420 - var(--sweep-day));
+  }
+  .entering .axis .marker { --lit:calc(1 - .6 * max(0,sign(var(--day) - var(--sweep-day)))) }
+  :is(.waiting,.entering) .axis .marker::before,:is(.waiting,.entering) .axis .key-age::after { opacity:var(--lit) }
+  :is(.waiting,.entering) .marker em { color:color-mix(in srgb,var(--warm) calc(100% * var(--lit)),transparent) }
+  #report.entering mark::after { animation:replace-link var(--wipe) var(--ease-out) both }
+  .entering .bridge { animation:draw var(--wipe) var(--ease-in-out) both }
+  @media (max-width:760px) { .entering .bridge { animation-name:stack-link } }
+  summary::after { transition:transform var(--toggle) var(--ease-out) }
+  .sheet .check[open] .pair { animation:settle var(--row) var(--ease-out) }
+  .settled .check:target .pair { animation:none }
+}
+.paused *, .paused ::before, .paused ::after { animation:none !important; transition:none !important }
+@media (prefers-reduced-motion:reduce) { #pause { display:none } }

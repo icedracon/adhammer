@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme-banner.svg" alt="ADhammer — discover, map, validate, report" width="100%" />
+  <img src="https://raw.githubusercontent.com/icedracon/adhammer/main/docs/logo.svg" alt="ADhammer" width="200" />
 </p>
 
 <h1 align="center">ADhammer</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://icedracon.github.io/adhammer/"><strong>WEBSITE</strong></a>
+  <a href="https://adhammer.dev/"><strong>WEBSITE</strong></a>
   &nbsp;·&nbsp;
   <a href="#quick-start"><strong>QUICK START</strong></a>
   &nbsp;·&nbsp;

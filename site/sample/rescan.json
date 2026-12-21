@@ -1,0 +1,432 @@
+{
+  "public_note": "Public sample · validation commands removed · forest administrator group labeled by RID",
+  "schema_version": 1,
+  "domain": "DC=corp,DC=local",
+  "total_score": 395,
+  "category_scores": {
+    "Anomalies": 84,
+    "PrivilegedAccounts": 291,
+    "StaleObjects": 20
+  },
+  "findings": [
+    {
+      "id": "P-KerberoastAdmin",
+      "title": "Privileged accounts are Kerberoastable (SPN + adminCount=1)",
+      "category": "PrivilegedAccounts",
+      "severity": "Critical",
+      "mitre": [
+        {
+          "id": "T1558.003",
+          "name": "Kerberoasting"
+        }
+      ],
+      "affected": [
+        "CN=svc-backup,OU=Service Accounts,DC=corp,DC=local"
+      ],
+      "detail": "Accounts holding an SPN can have a TGS requested by any authenticated user and cracked offline; these are also privileged.",
+      "evidence": [
+        {
+          "source": "LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:servicePrincipalName + adminCount",
+          "value": "adminCount=1; SPN: backupsvc/srv-file01.corp.local"
+        }
+      ],
+      "impact": "Any domain user requests a TGS for the account, cracks the encrypted portion offline, recovers the admin's plaintext password. Direct tier-0 compromise — the account is already privileged, so no further privesc is needed.",
+      "remediation": "Convert to gMSA, or set a 25+ char random password and force AES-only encryption.",
+      "weight_bonus": 10
+    },
+    {
+      "id": "P-DcsyncPath",
+      "title": "Direct control path to Tier-0 detected",
+      "category": "PrivilegedAccounts",
+      "severity": "Critical",
+      "mitre": [
+        {
+          "id": "T1003.006",
+          "name": "DCSync"
+        },
+        {
+          "id": "T1078",
+          "name": "Valid Accounts"
+        }
+      ],
+      "affected": [
+        "IT-Ops → [MemberOf] → Domain Admins (cost 0)"
+      ],
+      "detail": "Control-path graph found principals one dangerous ACL edge away from domain or forest administrators or the domain head (DCSync-capable).",
+      "evidence": [
+        {
+          "source": "ControlGraph path IT-Ops → Domain Admins (cost 0)",
+          "value": "IT-Ops =[MemberOf]=> Domain Admins"
+        }
+      ],
+      "impact": "Any compromised principal in the listed path can write the ACL, gain DCSync/GenericAll on Tier-0, extract the krbtgt hash, and forge a golden ticket. Cost=1 means one dangerous action away, not one hop of pivoting.",
+      "remediation": "Review the listed principals and remove unexpected ACEs (WriteDacl/GenericAll/Replication rights); re-apply the AdminSDHolder template where appropriate.",
+      "weight_bonus": 8
+    },
+    {
+      "id": "P-SensitiveGroups",
+      "title": "Populated sensitive / Tier-0-equivalent groups",
+      "category": "PrivilegedAccounts",
+      "severity": "High",
+      "mitre": [
+        {
+          "id": "T1078",
+          "name": "Valid Accounts"
+        }
+      ],
+      "affected": [
+        "Backup Operators (1 members)"
+      ],
+      "detail": "Members of Account/Backup/Print/Server Operators and DnsAdmins can escalate to Domain Admin; Schema Admins should be empty outside schema changes.",
+      "evidence": [
+        {
+          "source": "LDAP CN=Backup Operators,CN=Builtin,DC=corp,DC=local:member",
+          "value": "Backup Operators: 1 member(s), e.g. CN=svc-backup,OU=Service Accounts,DC=corp,DC=local"
+        }
+      ],
+      "impact": "Members of these groups (Backup Operators, Server Operators, Print Operators, Account Operators, DnsAdmins, etc.) can escalate to Domain Admin via well-documented paths (SeBackupPrivilege dumps SAM, DnsAdmin ServerLevelPluginDll, etc.). Any account here should be treated as Tier-0.",
+      "remediation": "Empty these groups; use just-in-time membership for the rare legitimate operation.",
+      "weight_bonus": 5
+    },
+    {
+      "id": "S-UnsupportedOs",
+      "title": "Unsupported / end-of-life operating systems in the domain",
+      "category": "StaleObjects",
+      "severity": "High",
+      "mitre": [
+        {
+          "id": "T1078",
+          "name": "Valid Accounts"
+        }
+      ],
+      "affected": [
+        "CN=SRV-SQL01,OU=Servers,DC=corp,DC=local [Windows Server 2012 R2 Standard]"
+      ],
+      "detail": "EOL Windows versions receive no security patches and often force weak protocols (NTLMv1, SMBv1).",
+      "evidence": [
+        {
+          "source": "LDAP CN=SRV-SQL01,OU=Servers,DC=corp,DC=local:operatingSystem",
+          "value": "\"Windows Server 2012 R2 Standard\" (end-of-life / unsupported)"
+        }
+      ],
+      "impact": "EoL OSes miss every security patch since their EoL date. Local privilege escalation via known unpatched CVEs, protocol downgrade (SMBv1, RC4-only), and no support for modern Kerberos/RPC hardening.",
+      "remediation": "Decommission or isolate; where unavoidable, apply ESU and segment the network.",
+      "weight_bonus": 3
+    },
+    {
+      "id": "A-KrbtgtAge",
+      "title": "krbtgt password not rotated in ~420 days",
+      "category": "Anomalies",
+      "severity": "High",
+      "mitre": [
+        {
+          "id": "T1558.001",
+          "name": "Golden Ticket"
+        }
+      ],
+      "affected": [
+        "CN=krbtgt,CN=Users,DC=corp,DC=local"
+      ],
+      "detail": "A stale krbtgt key means any previously forged Golden Ticket remains valid; rotation invalidates them.",
+      "evidence": [
+        {
+          "source": "LDAP CN=krbtgt,CN=Users,DC=corp,DC=local:pwdLastSet",
+          "value": "pwdLastSet=133557120000000000 FILETIME (~420 days ago, ≥180)"
+        }
+      ],
+      "impact": "The krbtgt hash signs every Kerberos TGT. If an attacker recovered it more than one rotation ago (via DCSync or NTDS dump), all TGTs they forge remain valid: golden-ticket persistence that survives password resets.",
+      "remediation": "Rotate the krbtgt password twice (with >10h between rotations) using the Microsoft reset script.",
+      "weight_bonus": 0
+    },
+    {
+      "id": "P-AdminDelegatable",
+      "title": "Privileged accounts are delegatable (missing 'sensitive, cannot be delegated')",
+      "category": "PrivilegedAccounts",
+      "severity": "Medium",
+      "mitre": [
+        {
+          "id": "T1078",
+          "name": "Valid Accounts"
+        }
+      ],
+      "affected": [
+        "CN=Administrator,CN=Users,DC=corp,DC=local",
+        "CN=svc-backup,OU=Service Accounts,DC=corp,DC=local"
+      ],
+      "detail": "The account's TGT can be delegated. An unconstrained-delegation host that the account authenticates to caches its TGT; a constrained/RBCD path can impersonate it.",
+      "evidence": [
+        {
+          "source": "LDAP CN=Administrator,CN=Users,DC=corp,DC=local:userAccountControl",
+          "value": "0x00010200 (adminCount=1; NOT_DELEGATED 0x100000 clear)"
+        },
+        {
+          "source": "LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:userAccountControl",
+          "value": "0x00010200 (adminCount=1; NOT_DELEGATED 0x100000 clear)"
+        }
+      ],
+      "impact": "Attacker coerces the admin to authenticate to a delegation-enabled host, captures the TGT, and replays it — Tier-0 access without the password.",
+      "remediation": "Set 'account is sensitive and cannot be delegated' (UAC NOT_DELEGATED) on Tier-0 accounts, or add them to Protected Users.",
+      "weight_bonus": 6
+    },
+    {
+      "id": "P-KerberoastableUser",
+      "title": "Kerberoastable service accounts (user + SPN)",
+      "category": "PrivilegedAccounts",
+      "severity": "Medium",
+      "mitre": [
+        {
+          "id": "T1558.003",
+          "name": "Kerberoasting"
+        }
+      ],
+      "affected": [
+        "CN=svc-backup,OU=Service Accounts,DC=corp,DC=local",
+        "CN=svc-sql,OU=Service Accounts,DC=corp,DC=local"
+      ],
+      "detail": "Any authenticated user can request a TGS for these SPN-holding accounts and crack the encrypted portion offline to recover the account's password.",
+      "evidence": [
+        {
+          "source": "LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:servicePrincipalName",
+          "value": "backupsvc/srv-file01.corp.local"
+        },
+        {
+          "source": "LDAP CN=svc-sql,OU=Service Accounts,DC=corp,DC=local:servicePrincipalName",
+          "value": "MSSQLSvc/srv-sql01.corp.local:1433, MSSQLSvc/srv-sql01.corp.local"
+        }
+      ],
+      "impact": "Attacker Kerberoasts the account, cracks a weak password offline in minutes-to-hours, and logs in as the service account — often a foothold for further privilege escalation.",
+      "remediation": "Use gMSA or 25+ char random passwords, enforce AES-only, and remove unused SPNs.",
+      "weight_bonus": 4
+    },
+    {
+      "id": "A-PrivPwdNeverExpires",
+      "title": "2 privileged accounts with non-expiring passwords",
+      "category": "Anomalies",
+      "severity": "Medium",
+      "mitre": [
+        {
+          "id": "T1078",
+          "name": "Valid Accounts"
+        }
+      ],
+      "affected": [
+        "CN=Administrator,CN=Users,DC=corp,DC=local",
+        "CN=svc-backup,OU=Service Accounts,DC=corp,DC=local"
+      ],
+      "detail": "A privileged account with DONT_EXPIRE_PASSWORD keeps the same credential indefinitely — ideal for offline cracking, reuse, and breach persistence.",
+      "evidence": [
+        {
+          "source": "LDAP CN=Administrator,CN=Users,DC=corp,DC=local:userAccountControl+adminCount",
+          "value": "uac=0x00010200 (DONT_EXPIRE_PASSWORD 0x10000 set), adminCount=1"
+        },
+        {
+          "source": "LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:userAccountControl+adminCount",
+          "value": "uac=0x00010200 (DONT_EXPIRE_PASSWORD 0x10000 set), adminCount=1"
+        }
+      ],
+      "impact": "The password never rotates, so once cracked or captured (Kerberoast, NTDS dump, historical breach) it remains valid indefinitely. Privileged accounts are the highest-value targets; DONT_EXPIRE_PASSWORD on any is a persistence gift.",
+      "remediation": "Remove DONT_EXPIRE_PASSWORD from privileged accounts; migrate service accounts to gMSA.",
+      "weight_bonus": 4
+    },
+    {
+      "id": "A-MachineAccountQuota",
+      "title": "ms-DS-MachineAccountQuota = 10 (any user can join computers)",
+      "category": "Anomalies",
+      "severity": "Medium",
+      "mitre": [
+        {
+          "id": "T1078",
+          "name": "Valid Accounts"
+        }
+      ],
+      "affected": [
+        "DC=corp,DC=local"
+      ],
+      "detail": "A non-zero quota lets any authenticated user create computer accounts — a prerequisite for RBCD and noPac (CVE-2021-42278/87) style attacks.",
+      "evidence": [
+        {
+          "source": "LDAP domain root:ms-DS-MachineAccountQuota",
+          "value": "10 (>0 ⇒ any authenticated user may join computers)"
+        }
+      ],
+      "impact": "Any authenticated user can create up to that many computer objects, then abuse RBCD (msDS-AllowedToActOnBehalfOfOtherIdentity) via the newly-created machine account to impersonate any user against any service the machine controls, including Tier-0.",
+      "remediation": "Set ms-DS-MachineAccountQuota to 0 and delegate computer-join to a dedicated group.",
+      "weight_bonus": 0
+    },
+    {
+      "id": "A-Rc4Kerberos",
+      "title": "Service accounts negotiate RC4 Kerberos encryption",
+      "category": "Anomalies",
+      "severity": "Medium",
+      "mitre": [
+        {
+          "id": "T1558.003",
+          "name": "Kerberoasting"
+        }
+      ],
+      "affected": [
+        "CN=svc-backup,OU=Service Accounts,DC=corp,DC=local",
+        "CN=svc-sql,OU=Service Accounts,DC=corp,DC=local"
+      ],
+      "detail": "RC4 (etype 23) TGS tickets crack far faster than AES; missing msDS-SupportedEncryptionTypes falls back to RC4.",
+      "evidence": [
+        {
+          "source": "LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:msDS-SupportedEncryptionTypes",
+          "value": "unset (falls back to RC4 etype 23)"
+        },
+        {
+          "source": "LDAP CN=svc-sql,OU=Service Accounts,DC=corp,DC=local:msDS-SupportedEncryptionTypes",
+          "value": "unset (falls back to RC4 etype 23)"
+        }
+      ],
+      "impact": "TGS tickets for these accounts are encrypted with RC4-HMAC (MD4 of NT hash). Kerberoasting cracks them ~10x faster than AES-encrypted tickets, and unpatched RC4 downgrade lets an attacker force RC4 for any account.",
+      "remediation": "Set msDS-SupportedEncryptionTypes to AES128+AES256 (0x18) on service accounts and DCs.",
+      "weight_bonus": 0
+    },
+    {
+      "id": "A-ProtectedUsers",
+      "title": "Protected Users group is empty",
+      "category": "Anomalies",
+      "severity": "Low",
+      "mitre": [
+        {
+          "id": "T1078",
+          "name": "Valid Accounts"
+        }
+      ],
+      "affected": [
+        "Protected Users (0 members)"
+      ],
+      "detail": "Privileged accounts are not placed in Protected Users, so they remain exposed to credential theft (no RC4, no delegation, forced short TGT lifetime).",
+      "evidence": [
+        {
+          "source": "LDAP CN=Protected Users,CN=Users,DC=corp,DC=local:member",
+          "value": "member=<empty> (Protected Users, RID 525, has 0 members)"
+        },
+        {
+          "source": "LDAP CN=Domain Admins,CN=Users,DC=corp,DC=local:member",
+          "value": "Domain Admins member count = 2 (Tier-0 accounts exist to protect)"
+        }
+      ],
+      "impact": "Protected Users hardens membership against most credential-theft (no RC4 TGT, no unconstrained delegation, no NTLM). Empty = Tier-0 accounts remain vulnerable to Kerberoasting, PtH, and delegation abuse.",
+      "remediation": "Add Tier-0 accounts to Protected Users after validating compatibility.",
+      "weight_bonus": 0
+    },
+    {
+      "id": "S-Inactive",
+      "title": "1 accounts inactive > 180 days",
+      "category": "StaleObjects",
+      "severity": "Low",
+      "mitre": [
+        {
+          "id": "T1078",
+          "name": "Valid Accounts"
+        }
+      ],
+      "affected": [
+        "1 user objects"
+      ],
+      "detail": "Dormant accounts expand the attack surface and are prime targets for password spray / takeover.",
+      "evidence": [
+        {
+          "source": "LDAP CN=frank,OU=Staff,DC=corp,DC=local:lastLogonTimestamp",
+          "value": "133692768000000000 (263d ago, > 180d inactivity threshold)"
+        }
+      ],
+      "impact": "Stale accounts with valid credentials are the easiest lateral-movement path. They're rarely monitored, their passwords are old (crackable), and they may hold group memberships whose relevance the owners have forgotten.",
+      "remediation": "Disable or remove accounts unused beyond the inactivity threshold.",
+      "weight_bonus": 0
+    }
+  ],
+  "top_paths": [
+    {
+      "principal": "IT-Ops",
+      "principal_sid": "S-1-5-21-1000000000-2000000000-3000000000-1202",
+      "target": "Domain Admins",
+      "cost": 0,
+      "steps": [
+        {
+          "from": "IT-Ops",
+          "from_sid": "S-1-5-21-1000000000-2000000000-3000000000-1202",
+          "edge": "MemberOf",
+          "to": "Domain Admins",
+          "to_sid": "S-1-5-21-1000000000-2000000000-3000000000-512",
+          "impact": "inherits every privilege of the group",
+          "mitigation": "remove the principal from the group"
+        }
+      ]
+    }
+  ],
+  "graph_nodes": 40,
+  "graph_edges": 33,
+  "composite_chains": [
+    {
+      "title": "Coercion + ADCS ESC8",
+      "requires": [
+        "A-Esc8"
+      ],
+      "impact": "relay coerced DC NTLM to the CA's HTTP web-enrollment → DA machine cert → PKINIT for the DC TGT → DCSync.",
+      "present": false
+    },
+    {
+      "title": "ESC1 template enrollable by any user",
+      "requires": [
+        "A-Esc1"
+      ],
+      "impact": "enroll a cert with SAN = arbitrary UPN → PKINIT for that user's TGT (typically DA).",
+      "present": false
+    },
+    {
+      "title": "MAQ > 0 + ADCS ESC8",
+      "requires": [
+        "A-MachineAccountQuota",
+        "A-Esc8"
+      ],
+      "impact": "create rogue machine (MAQ let-through) → coerce it → relay its NTLM to CA web-enrollment → DA cert → PKINIT.",
+      "present": false
+    },
+    {
+      "title": "DCSync path + writable Shadow Credentials",
+      "requires": [
+        "P-DcsyncPath",
+        "P-ShadowCred"
+      ],
+      "impact": "plant KeyCredentialLink on the DCSync-capable principal → PKINIT for its TGT → DCSync the whole domain.",
+      "present": false
+    }
+  ],
+  "baseline_diff": {
+    "baseline": "before remediation",
+    "summary": {
+      "new": 0,
+      "resolved": 4,
+      "severity_changed": 0,
+      "unchanged": 16
+    },
+    "new": [],
+    "resolved": [
+      {
+        "id": "P-AsrepRoast",
+        "object": "CN=scan-kiosk,OU=Staff,DC=corp,DC=local",
+        "severity": "High"
+      },
+      {
+        "id": "P-DcsyncPath",
+        "object": "Helpdesk → [AddMember] → IT-Ops → [MemberOf] → Domain Admins (cost 1)",
+        "severity": "Critical"
+      },
+      {
+        "id": "P-DcsyncPath",
+        "object": "alice → [MemberOf] → Helpdesk → [AddMember] → IT-Ops → [MemberOf] → Domain Admins (cost 1)",
+        "severity": "Critical"
+      },
+      {
+        "id": "P-UnconstrainedDelegation",
+        "object": "CN=SRV-FILE01,OU=Servers,DC=corp,DC=local",
+        "severity": "Critical"
+      }
+    ],
+    "severity_changed": []
+  },
+  "bh_svg": "<svg class=\"bh-graph\" role=\"img\" aria-label=\"Principal graph\" viewBox=\"0 0 960 540\" xmlns=\"http://www.w3.org/2000/svg\"><defs><marker id=\"bh-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"currentColor\"/></marker></defs><g id=\"bh-scene\"><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-516\" x1=\"102\" y1=\"270\" x2=\"606\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>DC01$ → Domain Controllers : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1202\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-512\" x1=\"610\" y1=\"270\" x2=\"480\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>IT-Ops → Domain Admins : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-512\" x1=\"228\" y1=\"270\" x2=\"480\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Domain Admins : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-513\" x1=\"228\" y1=\"270\" x2=\"358\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Domain Users : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-519\" x1=\"228\" y1=\"270\" x2=\"858\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Forest admins (RID 519) : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-502\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-513\" x1=\"354\" y1=\"270\" x2=\"358\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>krbtgt → Domain Users : MemberOf</title></line><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" transform=\"translate(102,270)\" tabindex=\"0\"><title>DC01$ · S-1-5-21-1000000000-2000000000-3000000000-1001 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">DC01$</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-500\" transform=\"translate(228,270)\" tabindex=\"0\"><title>Administrator · S-1-5-21-1000000000-2000000000-3000000000-500 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Administrator</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-502\" transform=\"translate(354,270)\" tabindex=\"0\"><title>krbtgt · S-1-5-21-1000000000-2000000000-3000000000-502 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">krbtgt</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-512\" transform=\"translate(480,270)\" tabindex=\"0\"><title>Domain Admins · S-1-5-21-1000000000-2000000000-3000000000-512 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Admins</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-516\" transform=\"translate(606,270)\" tabindex=\"0\"><title>Domain Controllers · S-1-5-21-1000000000-2000000000-3000000000-516 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Control…</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-518\" transform=\"translate(732,270)\" tabindex=\"0\"><title>Schema Admins · S-1-5-21-1000000000-2000000000-3000000000-518 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Schema Admins</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-519\" transform=\"translate(858,270)\" tabindex=\"0\"><title>Forest admins (RID 519) · S-1-5-21-1000000000-2000000000-3000000000-519 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">RID 519</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-513\" transform=\"translate(358,270)\" tabindex=\"0\"><title>Domain Users · S-1-5-21-1000000000-2000000000-3000000000-513 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Users</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1202\" transform=\"translate(610,270)\" tabindex=\"0\"><title>IT-Ops · S-1-5-21-1000000000-2000000000-3000000000-1202 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">IT-Ops</text></g></g><text class=\"bh-footer\" x=\"480\" y=\"532\" text-anchor=\"middle\">showing 9/40 nodes (Tier-0 + direct neighbors) · 6/33 edges — pruned 31 for legibility</text><script><![CDATA[\n(function(){\n  var svg = document.currentScript && document.currentScript.ownerSVGElement;\n  if (!svg) return;\n  var scene = svg.querySelector('#bh-scene');\n  if (!scene) return;\n  var tx = 0, ty = 0, s = 1;\n  var drag = null;\n  function apply(){ scene.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + s + ')'); }\n  svg.addEventListener('mousedown', function(e){\n    if (e.button !== 0) return;\n    if (e.target.closest('.bh-node')) return; // node click, not pan\n    drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };\n    svg.style.cursor = 'grabbing';\n  });\n  window.addEventListener('mousemove', function(e){\n    if (!drag) return;\n    tx = drag.tx + (e.clientX - drag.x);\n    ty = drag.ty + (e.clientY - drag.y);\n    apply();\n  });\n  window.addEventListener('mouseup', function(){\n    drag = null;\n    svg.style.cursor = '';\n  });\n  svg.addEventListener('wheel', function(e){\n    e.preventDefault();\n    var factor = e.deltaY < 0 ? 1.15 : (1/1.15);\n    var ns = Math.max(0.4, Math.min(4.0, s * factor));\n    // Zoom about cursor: keep the point under the cursor stationary.\n    var rect = svg.getBoundingClientRect();\n    var vb = svg.viewBox.baseVal;\n    var cx = (e.clientX - rect.left) / rect.width * vb.width;\n    var cy = (e.clientY - rect.top) / rect.height * vb.height;\n    tx = cx - (cx - tx) * (ns / s);\n    ty = cy - (cy - ty) * (ns / s);\n    s = ns;\n    apply();\n  }, { passive: false });\n  function clearSel(){\n    scene.querySelectorAll('.bh-dim').forEach(function(el){ el.classList.remove('bh-dim'); });\n  }\n  scene.addEventListener('click', function(e){\n    var g = e.target.closest('.bh-node');\n    if (!g) { clearSel(); return; }\n    var sid = g.getAttribute('data-sid');\n    var neighbors = new Set([sid]);\n    scene.querySelectorAll('.bh-edge').forEach(function(edge){\n      var f = edge.getAttribute('data-from'), t = edge.getAttribute('data-to');\n      if (f === sid) neighbors.add(t);\n      if (t === sid) neighbors.add(f);\n    });\n    scene.querySelectorAll('.bh-node').forEach(function(n){\n      if (neighbors.has(n.getAttribute('data-sid'))) n.classList.remove('bh-dim');\n      else n.classList.add('bh-dim');\n    });\n    scene.querySelectorAll('.bh-edge').forEach(function(edge){\n      var f = edge.getAttribute('data-from'), t = edge.getAttribute('data-to');\n      if (f === sid || t === sid) edge.classList.remove('bh-dim');\n      else edge.classList.add('bh-dim');\n    });\n  });\n  window.addEventListener('keydown', function(e){ if (e.key === 'Escape') clearSel(); });\n})();\n]]></script></svg>"
+}
