@@ -3,87 +3,104 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#070707">
+  <meta name="theme-color" content="#06101e">
   <meta name="robots" content="noindex">
   <title>Page not found | ADhammer</title>
   <link rel="icon" type="image/png" href="/assets/adhammer.png">
-<link rel="apple-touch-icon" href="/assets/adhammer.png">
-  <style>
-    :root {
-      color-scheme: dark;
-      --warm: #ffb943;
-      font-family: "Segoe UI", system-ui, sans-serif;
-      background: #070707;
-      color: #fafafa;
-    }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
-      display: grid;
-      grid-template-rows: auto 1fr;
-      background: radial-gradient(ellipse at 62% -30%, #212121, #070707 58%);
-    }
-    header, a { font-weight: 700; letter-spacing: -.035em }
-    header { display:flex; align-items:center; gap:.2em; padding:3vh 5vw; font-size:clamp(19px, 2.15vw, 33px) }
-    header .dragon-mark { width:clamp(45px,2.58em,72px); height:auto; mix-blend-mode:screen; filter:brightness(1.46) saturate(1.18); margin:-.4em 0 -.4em -.3em }
-    main {
-      position: relative;
-      isolation: isolate;
-      align-self: center;
-      padding: 4rem 5vw 14vh;
-    }
-    svg {
-      position: absolute;
-      z-index: -1;
-      width: 51%;
-      right: 0;
-      top: 42%;
-      transform: translateY(-50%);
-      fill: none;
-      stroke: #b1b1b1;
-      stroke-width: 2;
-    }
-    circle { fill: var(--warm); stroke: none; filter: drop-shadow(0 0 9px #ff9700) }
-    p { margin: 0; color: var(--warm); font: 1.2rem Consolas, "SFMono-Regular", monospace }
-    h1 {
-      margin: .22em 0 .52em;
-      font-size: clamp(3rem, 7.6vw, 9rem);
-      line-height: .95;
-      font-weight: 720;
-      letter-spacing: -.054em;
-    }
-    a {
-      display: inline-flex;
-      align-items: center;
-      gap: .45em;
-      padding: .48em 1.03em .56em;
-      font-size: clamp(18px, 1.8vw, 28px);
-      border-radius: .4em;
-      text-decoration: none;
-      color: #070707;
-      background: #fafafa;
-    }
-    a:hover { background: #dfdfdf }
-    a:focus-visible { outline: 2px solid white; outline-offset: 5px }
-    @media (max-width: 700px) {
-      main { padding: 8rem 6vw 10vh }
-      svg { width: min(64%, 300px); top: 4rem }
-    }
-  </style>
+  <link rel="apple-touch-icon" href="/assets/adhammer.png">
+  <link rel="stylesheet" href="/sound.css">
+  <link rel="stylesheet" href="/404.css">
+  <script type="module" src="/404.js"></script>
 </head>
 <body>
-  <header><img class="dragon-mark" src="/assets/adhammer.png" width="54" height="54" alt="">ADhammer</header>
+  <div class="sky" aria-hidden="true"></div>
+  <div class="bar">
+    <a href="/" class="brand"><img src="/assets/adhammer.png" width="54" height="54" alt="">ADhammer</a>
+    <button id="pause" hidden type="button" aria-label="Pause motion" title="Pause motion"><i></i></button>
+    <button id="sound" type="button" hidden aria-label="Sound" aria-pressed="false" title="Sound off">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="silent" d="M16 10l5 5m0-5-5 5"/><path class="audible" d="M15 8.5a5 5 0 010 7M18 5a9 9 0 010 14"/></svg>
+      <span>Sound off</span>
+    </button>
+  </div>
   <main>
-    <svg viewBox="0 0 720 460" aria-hidden="true">
-      <path d="M730 38C415 38 549 320 316 320S133 47 337 130"/>
-      <path d="M401 158C620 279 342 431 54 431" opacity=".52"/>
-      <circle cx="337" cy="130" r="6"/>
-      <circle cx="401" cy="158" r="6"/>
-    </svg>
-    <p>404</p>
-    <h1>Page not<br>found.</h1>
-    <a href="/"><span aria-hidden="true">←</span> Back home</a>
+    <div class="scene" aria-hidden="true">
+      <svg class="gate" viewBox="0 0 1100 500" fill="none">
+        <defs>
+          <filter id="inkOnly" color-interpolation-filters="sRGB">
+            <feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 2.5 2.5 2.5 0 -.02"/>
+          </filter>
+          <linearGradient id="ice" x2=".21" y2="1">
+            <stop stop-color="#ffffff"/><stop offset=".36" stop-color="#d8f2ff"/>
+            <stop offset=".64" stop-color="#84b8e7"/><stop offset=".78" stop-color="#c1e9ff"/>
+            <stop offset="1" stop-color="#4a709d"/>
+          </linearGradient>
+          <linearGradient id="edge" x2="1" y2="1">
+            <stop stop-color="#b9fbff"/><stop offset=".4" stop-color="#7bcfff"/>
+            <stop offset=".62" stop-color="#efffff"/><stop offset="1" stop-color="#838aff"/>
+          </linearGradient>
+          <radialGradient id="void">
+            <stop stop-color="#121734" stop-opacity=".65"/><stop offset=".8" stop-color="#142466" stop-opacity=".38"/>
+            <stop offset="1" stop-color="#237dd9" stop-opacity=".8"/>
+          </radialGradient>
+          <path id="shape" fill-rule="evenodd" d="M0 293 165 107 190 97 190 283 228 283 224 309 190 309 190 381 207 395 207 398 133 398 133 395 150 381 150 309 0 309ZM34 283H150V151Z"/>
+          <clipPath id="shards"><use href="#shape" clip-rule="evenodd"/></clipPath>
+          <g id="four">
+            <use href="#shape" fill="#26446a" stroke="#5885ad" transform="translate(3 5)"/>
+            <use href="#shape" fill="url(#ice)" stroke="#dcf5ff" stroke-width="1.6"/>
+            <g clip-path="url(#shards)">
+              <path d="M190 97 180 131 179 388 190 382ZM26 289 160 128 150 149 34 283Z" fill="#315e91" opacity=".63"/>
+              <path d="M142 142 190 97 178 151 151 250ZM0 294 84 290 20 306ZM170 201 189 278 169 319Z" fill="white" opacity=".54"/>
+              <path d="M112 165 67 229 24 274ZM151 307 180 294 157 376ZM179 388 207 398H132Z" fill="#224483" opacity=".4"/>
+              <path d="M13 294 213 296 226 283 150 310 0 309ZM179 197 150 265 177 209Z" fill="#e6fbff" opacity=".4"/>
+              <path d="M3 294 179 118 179 386 139 396M179 386 205 397M8 295H219L227 284M219 295 223 307M158 283V154" stroke="#f2ffff" stroke-width="1.5" opacity=".78"/>
+              <path d="M145 203 172 188 167 167 193 143M172 188 180 185 189 197M156 331 163 300 153 286 163 249 158 242M164 300 194 284M156 285 115 293 83 281M68 210 83 225 75 250" stroke="#285380" stroke-width="2" opacity=".65"/>
+              <path d="M145 201 170 187 165 166 193 143M154 331 161 300 151 286 161 249M151 286 114 295 82 282M70 210 85 225" stroke="#edffff" stroke-width="1.8"/>
+            </g>
+          </g>
+          <g id="node" stroke="#adeaff" stroke-width="1.25">
+            <circle r="7" fill="#112947"/><circle r="2" fill="#dffaff"/>
+          </g>
+          <g id="trace">
+            <path d="M-120 231H46L109 294H382L419 257M48 231 93 186H172L230 128M22 294H108L161 347H219M284 294H333L375 336H435" stroke="#8accff" opacity=".58"/>
+            <use href="#node" x="46" y="231"/><use href="#node" x="109" y="294"/>
+            <use href="#node" x="172" y="186"/><use href="#node" x="381" y="294"/>
+            <use href="#node" x="375" y="336"/>
+          </g>
+        </defs>
+        <g id="paths"><use href="#trace"/><use href="#trace" transform="translate(1100) scale(-1 1)"/></g>
+        <g class="figures"><use href="#four" x="139"/><use href="#four" x="737"/></g>
+        <g transform="translate(550 257)">
+          <circle r="126" fill="url(#void)" stroke="#63c8ff" class="aura" stroke-width="9"/>
+          <circle r="126" stroke="url(#edge)" stroke-width="4"/>
+          <circle r="125" stroke="white" stroke-width="1.7"/>
+          <g stroke="#9fdaff">
+            <circle r="117" stroke-dasharray="108 12 19 32 8 5" stroke-width="1.4"/>
+            <circle r="111" stroke-dasharray="2 7.69" opacity=".75" stroke-width="3"/>
+            <circle r="143" opacity=".42"/>
+            <circle r="151" stroke-dasharray="1 12.18" stroke-width="8" opacity=".8"/>
+            <path d="M0-156 156 0 0 156 -156 0Z" opacity=".22"/>
+            <path d="M-161 0H-99M161 0H99M0-161V-98M0 161V99" opacity=".75"/>
+          </g>
+          <path d="M0-158 7-144 0-131 -7-144ZM0 158 7 144 0 131 -7 144ZM-158 0 -144-7 -131 0 -144 7ZM158 0 144-7 131 0 144 7Z" fill="#153456" stroke="#bef7ff" stroke-width="1.6"/>
+        </g>
+      </svg>
+      <div class="shadow"></div>
+      <div class="spirit">
+        <img src="/media/a.webp" alt="" width="1280" height="720">
+        <video muted playsinline preload="none" disablepictureinpicture></video>
+        <video muted playsinline preload="none" disablepictureinpicture></video>
+      </div>
+      <svg class="rim" viewBox="0 0 1100 500" fill="none">
+        <path d="M424 257a126 126 0 0 0 226 77" stroke="#93deff" stroke-width="5"/>
+        <path d="M424 257a126 126 0 0 0 226 77" stroke="#fff" stroke-width="1.6"/>
+      </svg>
+    </div>
+    <h1><span class="sr">404 — </span>Page <em>not found.</em></h1>
+    <nav aria-label="Find your way back">
+      <a class="home" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back home</a>
+      <a href="/guide.html">Audit guide<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+    </nav>
+    <canvas aria-hidden="true"></canvas>
   </main>
 </body>
 </html>
