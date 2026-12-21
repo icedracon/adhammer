@@ -1,6 +1,10 @@
 #arrival{display:none;position:fixed;inset:0;isolation:isolate;z-index:30;color:#e2eefb;overflow:hidden}
 .entering #arrival,.revealing #arrival{display:block}
 .entering #arrival{background:#03060c}
+.homecoming #arrival{display:block;pointer-events:none;background:#24374b var(--portal-fog,none) center/100% 100% no-repeat}
+.homecoming #arrival[data-phase="dissolve"]{background:transparent}
+.homecoming #skip-intro{display:none}
+@media(prefers-reduced-motion:reduce){.homecoming #arrival{display:none}}
 .revealing #arrival{pointer-events:none}
 #arrival canvas{display:block;width:100%;height:100%;pointer-events:none}
 #skip-intro{position:absolute;top:clamp(16px,3.4svh,48px);right:var(--side);min-height:42px;font-size:14px;letter-spacing:.025em;padding:0 1.1em;border:1px solid #c6e6ff4d;color:#e3f1ff;border-radius:32px;background:#05091277;transition:color .2s,background .2s}

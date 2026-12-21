@@ -78,12 +78,23 @@
 {
  const root=document.documentElement
  const navigation=performance.getEntriesByType('navigation')[0]?.type
- let seen=false
+ let seen=false,portal
  try{
+  const entry=sessionStorage.getItem('adhammer.portal')
+  sessionStorage.removeItem('adhammer.portal')
   seen=sessionStorage.getItem('adhammer.arrival')==='seen'
   sessionStorage.setItem('adhammer.arrival','seen')
+  if(entry)portal=JSON.parse(entry)
  }catch{}
- if(!seen&&navigation==='navigate'&&!location.hash&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!root.classList.contains('paused')){
+ const animate=navigation==='navigate'&&!location.hash&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!root.classList.contains('paused')
+ if(animate&&portal&&portal.at<=Date.now()&&Date.now()-portal.at<12000&&portal.y>0&&portal.y<1){
+  root.classList.add('returning','homecoming')
+  root.dataset.portalY=String(portal.y)
+  if(/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(portal.fog)){
+   root.style.setProperty('--portal-fog','url("'+portal.fog+'")')
+  }
+  window.failOpen=setTimeout(()=>root.classList.remove('homecoming'),2800)
+ }else if(!seen&&animate){
   root.classList.add('entering')
   window.failOpen=setTimeout(()=>root.classList.remove('entering'),4800)
  }else{

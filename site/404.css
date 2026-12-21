@@ -99,6 +99,12 @@ main {
   pointer-events: none;
 }
 .gate { overflow: visible }
+.gate, .rim { transform-origin: 50% 51.4% }
+#passage { position: fixed; z-index: 20 }
+.departing .bar, .departing main > :not(.scene) {
+  opacity: 0;
+  transition: opacity .44s ease-in;
+}
 .aura { filter: blur(10px) }
 .figures { filter: drop-shadow(0 6px 8px #02092096) }
 .shadow {

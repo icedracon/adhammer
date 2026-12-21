@@ -16,7 +16,9 @@ const tau = Math.PI * 2
 let active = 0, frameId = 0, lastFrame = -1, time = 0
 let paused = navigator.connection?.saveData === true, failed = false, signal = -Infinity
 let width, height, scale, left, top, route, destination, baseRadius
-let audio
+let audio, passage, crossing
+let eye = [554,149]
+try { paused ||= localStorage.getItem('motion') === 'paused' } catch {}
 const moving = () => !paused && !reduced.matches && !document.hidden
 
 function smooth(a, b, t) {
@@ -160,9 +162,10 @@ function sample() {
     if (pos) {
       const next = track[i+1] || pos
       const [x,y] = pos.map((v,k) => v+(next[k]-v)*(frame/4-i))
+      eye = [x*.75-65,y*.75-10]
       shadow.style.transform = 'translate('+[(x*.75-65)/2.2+'%',(y*.75-10)/2.2+'%']+')'
     }
-    audio?.score(names[active],frame)
+    if (!crossing) audio?.score(names[active],frame)
     paint(time)
   }
   frameId = requestAnimationFrame(sample)
@@ -225,10 +228,53 @@ function traceHome() {
 }
 home.addEventListener('pointerenter',traceHome)
 home.addEventListener('focus',traceHome)
-pause.addEventListener('click',() => { paused = !paused; sync() })
+pause.addEventListener('click',() => {
+  paused = !paused
+  try { localStorage.setItem('motion',paused?'paused':'running') } catch {}
+  sync()
+})
 reduced.addEventListener('change', sync)
 document.addEventListener('visibilitychange', sync)
-window.addEventListener('pageshow', event => { if (event.persisted) sync() })
+function resetPassage() {
+  if (!crossing) return
+  clearTimeout(crossing.timer)
+  crossing.clean?.()
+  crossing = null
+  root.classList.remove('departing')
+}
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return
+  resetPassage()
+  try { paused = localStorage.getItem('motion') === 'paused' || navigator.connection?.saveData === true } catch {}
+  sync()
+})
+home.addEventListener('click', event => {
+  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  if (crossing) { event.preventDefault(); return }
+  const source = films.find(v => v.classList.contains('playing')) || still
+  try {
+    sessionStorage.removeItem('adhammer.portal')
+    sessionStorage.setItem('adhammer.arrival','seen')
+  } catch { return }
+  if (!moving() || !passage || failed || (source===still && !still.naturalWidth)) return
+  event.preventDefault()
+  const trip = crossing = {}
+  const go = () => {
+    if (crossing!==trip || trip.sent) return
+    trip.sent = true
+    clearTimeout(trip.timer)
+    location.assign(home.href)
+    trip.timer = setTimeout(resetPassage, 4000)
+  }
+  trip.timer = setTimeout(go,2100)
+  root.classList.add('departing')
+  try {
+    trip.clean = passage({source,scene,eye:()=>eye,go})
+  } catch {
+    go()
+  }
+})
+import('/portal.js').then(module => { passage = module.passage }).catch(() => {})
 layout()
 const resize = new ResizeObserver(layout)
 for (const element of [canvas, scene, home, document.querySelector('h1')]) resize.observe(element)
