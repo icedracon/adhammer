@@ -15,7 +15,8 @@ printf 'clean\n' > "$WORK/probe.txt"
 git -C "$WORK" add .
 git -C "$WORK" commit -q --no-verify -m baseline
 
-printf 'Synthpw%s\n' 7 > "$WORK/probe.txt"
+# Shape probe matched by the tracked leak-terms.txt (WIN-[A-Z0-9]{6,}); no literal secret in-tree.
+printf 'WIN-%s\n' ABC123 > "$WORK/probe.txt"
 git -C "$WORK" add probe.txt
 if git -C "$WORK" -c core.hooksPath=/dev/null --exec-path >/dev/null 2>&1 && \
     (cd "$WORK" && .githooks/pre-commit >/dev/null 2>&1); then

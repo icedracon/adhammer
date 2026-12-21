@@ -5,6 +5,18 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [1.6.3] — Correct age clock and scrub lab identifiers
+
+### Security
+
+- **Lab identifiers removed from the tree.** Source, tests, demos and this
+  changelog carried a real lab domain and a few host addresses in test
+  fixtures and comments. They are replaced with the synthetic `corp.local`
+  and `192.0.2.0/24` (RFC 5737). The leak-prevention guard
+  (`demos/Makefile`, `scripts/test_pre_commit_hook.sh`) now matches only
+  shape patterns; any literal lab term lives solely in the gitignored
+  `.githooks/leak-terms.local.txt` / `demos/.scrub-terms-local`.
+
 ### Fixed
 
 - **Ages are measured from the scan time.** Nine checks compared timestamps

@@ -15,14 +15,14 @@ demos: scrub $(GIFS)
 # feedback-never-leak-lab-identifiers + feedback-no-competitor-mentions.
 scrub:
 	@echo "scrub: checking demos/*.tape for lab identifiers…"
-	@! grep -REniH \
-	  -e '192\.168\.' -e '172\.(1[6-9]|2[0-9]|3[01])\.' -e '10\.10\.10\.' \
-	  -e 'WIN-[A-Z0-9]{8,}' -e 'S-1-5-21-[0-9]' -e 'corp' -e 'Synthpw' \
-	  -e 'DC0[0-9]' \
-	  -e 'SynthPass' -e 'SynthPass' \
-	  -- *.tape \
-	  && echo "scrub: clean (synthetic data only)" \
-	  || { echo "scrub: BLOCKED — a .tape contains a lab identifier (redact to corp.local / 192.0.2.x)"; exit 1; }
+	@hits=$$( { grep -REniH \
+	    -e '192\.168\.' -e '172\.(1[6-9]|2[0-9]|3[01])\.' -e '10\.10\.10\.' \
+	    -e 'WIN-[A-Z0-9]{8,}' -e 'S-1-5-21-[0-9]' -e 'DC0[0-9]' \
+	    -- *.tape; \
+	  [ -s .scrub-terms-local ] && grep -REniHf .scrub-terms-local -- *.tape; } 2>/dev/null ); \
+	 if [ -n "$$hits" ]; then printf '%s\n' "$$hits"; \
+	   echo "scrub: BLOCKED — a .tape contains a lab identifier (redact to corp.local / 192.0.2.x)"; exit 1; fi; \
+	 echo "scrub: clean (synthetic data only)"
 
 clean:
 	rm -f $(GIFS)
@@ -47,7 +47,7 @@ scrub-rendered:
 	  ffmpeg -i "$$g" -vf fps=2 "$$tmpdir/f_%03d.png" -y >/dev/null 2>&1; \
 	  for png in $$tmpdir/f_*.png; do \
 	    tesseract "$$png" - 2>/dev/null | grep -EiH -f .scrub-terms-local 2>/dev/null \
-	      || tesseract "$$png" - 2>/dev/null | grep -EiH '192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|10\.10\.10\.|WIN-[A-Z0-9]{8,}|S-1-5-21-[0-9]{8,}|corp|Synthpw|DC0[0-9]' \
+	      || tesseract "$$png" - 2>/dev/null | grep -EiH '192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|10\.10\.10\.|WIN-[A-Z0-9]{8,}|S-1-5-21-[0-9]{8,}|DC0[0-9]' \
 	      && { echo "LEAK in $$g (frame $$png)"; rm -rf "$$tmpdir"; exit 1; }; \
 	  done; \
 	  rm -f $$tmpdir/f_*.png; \
