@@ -5,38 +5,92 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" type="image/png" href="/assets/adhammer.png">
-<title>Active Directory Rescan Report · 1 Remaining Path | ADhammer</title>
-<meta name="description" content="Compare the ADhammer rescan with the original audit. Four of five paths closed, 12 findings remain and IT-Ops still has a route to Domain Admins.">
+<title>Active Directory Rescan Report After Fixes | ADhammer</title>
+<meta name="description" content="Compare the original audit with the rescan. Four of five access paths closed. See why IT-Ops still has access to Domain Admins and review the 12 remaining findings.">
 <link rel="canonical" href="https://adhammer.dev/sample/rescan.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="ADhammer">
-<meta property="og:title" content="Active Directory Rescan Report · 1 Remaining Path | ADhammer">
+<meta property="og:title" content="Active Directory Rescan Report After Fixes | ADhammer">
 <meta property="og:url" content="https://adhammer.dev/sample/rescan.html">
-<meta property="og:description" content="Compare the ADhammer rescan with the original audit. Four of five paths closed, 12 findings remain and IT-Ops still has a route to Domain Admins.">
+<meta property="og:description" content="Compare the original audit with the rescan. Four of five access paths closed. See why IT-Ops still has access to Domain Admins and review the 12 remaining findings.">
 <meta property="og:image" content="https://adhammer.dev/assets/adhammer.png">
 <meta property="og:image:alt" content="Silver dragon wrapped around a hammer">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Active Directory Rescan Report After Fixes | ADhammer">
+<meta name="twitter:description" content="Compare the original audit with the rescan. Four of five access paths closed. See why IT-Ops still has access to Domain Admins and review the 12 remaining findings.">
+<meta name="twitter:image" content="https://adhammer.dev/assets/adhammer.png">
+<meta name="twitter:image:alt" content="Silver dragon wrapped around a hammer">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "WebPage",
-  "@id": "https://adhammer.dev/sample/rescan.html#page",
-  "url": "https://adhammer.dev/sample/rescan.html",
-  "name": "Active Directory Rescan Report · 1 Remaining Path | ADhammer",
-  "description": "Compare the ADhammer rescan with the original audit. Four of five paths closed, 12 findings remain and IT-Ops still has a route to Domain Admins.",
-  "inLanguage": "en",
-  "isPartOf": {
-    "@id": "https://adhammer.dev/#website",
-    "@type": "WebSite",
-    "name": "ADhammer",
-    "url": "https://adhammer.dev/"
-  },
-  "about": {
-    "@id": "https://adhammer.dev/#software",
-    "@type": "SoftwareApplication",
-    "name": "ADhammer",
-    "url": "https://adhammer.dev/"
-  }
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://adhammer.dev/sample/rescan.html#page",
+      "url": "https://adhammer.dev/sample/rescan.html",
+      "name": "Active Directory Rescan Report After Fixes | ADhammer",
+      "description": "Compare the original audit with the rescan. Four of five access paths closed. See why IT-Ops still has access to Domain Admins and review the 12 remaining findings.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://adhammer.dev/#website",
+        "@type": "WebSite",
+        "name": "ADhammer",
+        "url": "https://adhammer.dev/"
+      },
+      "about": {
+        "@id": "https://adhammer.dev/#software"
+      },
+      "breadcrumb": {
+        "@id": "https://adhammer.dev/sample/rescan.html#breadcrumb"
+      },
+      "relatedLink": [
+        "https://adhammer.dev/guide.html#checks",
+        "https://adhammer.dev/sample/original.html"
+      ],
+      "mainEntity": {
+        "@id": "https://adhammer.dev/sample/rescan.html#report"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://adhammer.dev/sample/rescan.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "ADhammer",
+          "item": "https://adhammer.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Audit checklist",
+          "item": "https://adhammer.dev/guide.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Sample rescan report",
+          "item": "https://adhammer.dev/sample/rescan.html"
+        }
+      ]
+    },
+    {
+      "@type": "Report",
+      "@id": "https://adhammer.dev/sample/rescan.html#report",
+      "name": "Active Directory Rescan Report After Fixes",
+      "url": "https://adhammer.dev/sample/rescan.html",
+      "inLanguage": "en",
+      "description": "Compare the original audit with the rescan. Four of five access paths closed. See why IT-Ops still has access to Domain Admins and review the 12 remaining findings.",
+      "isBasedOn": "https://adhammer.dev/sample/rescan.json",
+      "about": {
+        "@id": "https://adhammer.dev/#software"
+      },
+      "mainEntityOfPage": {
+        "@id": "https://adhammer.dev/sample/rescan.html#page"
+      }
+    }
+  ]
 }
 </script>
 <style>:root {
@@ -453,7 +507,7 @@ details summary { width: max-content; max-width: 100%; color: var(--blue); curso
 <body>
   <aside style="padding:1rem 5%;text-align:center;background:#171717;color:white;font:500 16px/1.6 system-ui">
     <strong>Rescan · corp.local</strong>　Public sample · validation commands removed · forest administrator group labeled by RID　
-    <a style="color:#ffd28b;text-decoration:underline" href="rescan.json">View JSON</a>　
+    <a aria-label="View JSON for the rescan" style="color:#ffd28b;text-decoration:underline" href="rescan.json">View JSON</a>　
     <a href="original.html" style="color:#ffd28b;text-decoration:underline">See the original audit</a>　
     <a style="color:white;text-decoration:underline" href="../#fix">Back to the rescan comparison</a>
   </aside>
@@ -477,7 +531,7 @@ details summary { width: max-content; max-width: 100%; color: var(--blue); curso
   <section class="hero" id="overview">
     <div class="hero-copy">
       <div class="eyebrow">Active Directory security assessment</div>
-      <h1 class="hero-title">corp.local<span class="hero-subtitle">Attack-surface intelligence</span></h1>
+      <h1 class="hero-title">corp.local<span class="hero-subtitle">Active Directory rescan</span></h1>
       <p>2 critical findings and 1 modeled control path to Tier-0 require immediate containment and ownership review.</p>
       <div class="hero-meta">
         <span><i class="status-dot"></i>assessment complete</span>
@@ -563,7 +617,7 @@ details summary { width: max-content; max-width: 100%; color: var(--blue); curso
     </section>
 
     <section class="chapter" id="coverage" data-chapter="05">
-      <div class="section-head"><div><div class="section-tag">Assessment confidence</div><h2>Coverage and methodology</h2><p>Executive rollups come first; the full check roster remains expandable and auditable below.</p></div></div>
+      <div class="section-head"><div><div class="section-tag">Assessment confidence</div><h2>Coverage and methodology</h2><p>Use the <a href="../guide.html#checks" style="text-decoration:underline">audit checklist</a> to interpret the 12 remaining findings. They cover 16 issues.</p></div></div>
 
 
 

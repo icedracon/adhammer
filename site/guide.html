@@ -7,43 +7,129 @@
   <link rel="modulepreload" href="scene.js">
   <meta name="theme-color" content="#070707">
   <meta name="referrer" content="no-referrer">
-  <title>Active Directory Audit Guide · 60 Security Checks | ADhammer</title>
-  <meta name="description" content="Run a read-only Active Directory audit with ADhammer. Review 60 checks for permissions, Kerberos, delegation and certificates, then compare HTML and JSON reports.">
+  <title>60-Point Active Directory Audit Checklist | ADhammer</title>
+  <meta name="description" content="Review 60 read-only checks for on-premises Active Directory, from privileged groups to trusts. See what each finding means and how to verify a fix.">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Active Directory Audit Guide · 60 Security Checks | ADhammer">
-  <meta name="twitter:description" content="Run a read-only Active Directory audit with ADhammer. Review 60 checks for permissions, Kerberos, delegation and certificates, then compare HTML and JSON reports.">
+  <meta name="twitter:title" content="60-Point Active Directory Audit Checklist | ADhammer">
+  <meta name="twitter:description" content="Review 60 read-only checks for on-premises Active Directory, from privileged groups to trusts. See what each finding means and how to verify a fix.">
   <meta name="twitter:image" content="https://adhammer.dev/assets/rest.webp">
   <meta name="twitter:image:alt" content="A white smoke dragon against a black background">
   <link rel="canonical" href="https://adhammer.dev/guide.html">
   <meta property="og:url" content="https://adhammer.dev/guide.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="ADhammer">
-  <meta property="og:title" content="Active Directory Audit Guide · 60 Security Checks | ADhammer">
-  <meta property="og:description" content="Run a read-only Active Directory audit with ADhammer. Review 60 checks for permissions, Kerberos, delegation and certificates, then compare HTML and JSON reports.">
+  <meta property="og:title" content="60-Point Active Directory Audit Checklist | ADhammer">
+  <meta property="og:description" content="Review 60 read-only checks for on-premises Active Directory, from privileged groups to trusts. See what each finding means and how to verify a fix.">
   <meta property="og:image" content="https://adhammer.dev/assets/rest.webp">
   <meta property="og:image:alt" content="A white smoke dragon against a black background">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "WebPage",
-  "@id": "https://adhammer.dev/guide.html#page",
-  "url": "https://adhammer.dev/guide.html",
-  "name": "Active Directory Audit Guide · 60 Security Checks | ADhammer",
-  "description": "Run a read-only Active Directory audit with ADhammer. Review 60 checks for permissions, Kerberos, delegation and certificates, then compare HTML and JSON reports.",
-  "inLanguage": "en",
-  "isPartOf": {
-    "@id": "https://adhammer.dev/#website",
-    "@type": "WebSite",
-    "name": "ADhammer",
-    "url": "https://adhammer.dev/"
-  },
-  "about": {
-    "@id": "https://adhammer.dev/#software",
-    "@type": "SoftwareApplication",
-    "name": "ADhammer",
-    "url": "https://adhammer.dev/"
-  }
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://adhammer.dev/guide.html#page",
+      "url": "https://adhammer.dev/guide.html",
+      "name": "60-Point Active Directory Audit Checklist | ADhammer",
+      "description": "Review 60 read-only checks for on-premises Active Directory, from privileged groups to trusts. See what each finding means and how to verify a fix.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://adhammer.dev/#website",
+        "@type": "WebSite",
+        "name": "ADhammer",
+        "url": "https://adhammer.dev/"
+      },
+      "about": {
+        "@id": "https://adhammer.dev/#software"
+      },
+      "breadcrumb": {
+        "@id": "https://adhammer.dev/guide.html#breadcrumb"
+      },
+      "relatedLink": [
+        "https://adhammer.dev/sample/original.html",
+        "https://adhammer.dev/sample/rescan.html"
+      ],
+      "mainEntity": {
+        "@id": "https://adhammer.dev/guide.html#categories"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://adhammer.dev/guide.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "ADhammer",
+          "item": "https://adhammer.dev/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Audit checklist",
+          "item": "https://adhammer.dev/guide.html"
+        }
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://adhammer.dev/guide.html#categories",
+      "url": "https://adhammer.dev/guide.html#checks",
+      "name": "Active Directory audit checklist categories",
+      "numberOfItems": 8,
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Privileged access and groups",
+          "url": "https://adhammer.dev/guide.html#cat-1"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Passwords and accounts",
+          "url": "https://adhammer.dev/guide.html#cat-2"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Kerberos and service accounts",
+          "url": "https://adhammer.dev/guide.html#cat-3"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "Delegation",
+          "url": "https://adhammer.dev/guide.html#cat-4"
+        },
+        {
+          "@type": "ListItem",
+          "position": 5,
+          "name": "Certificates and key credentials",
+          "url": "https://adhammer.dev/guide.html#cat-5"
+        },
+        {
+          "@type": "ListItem",
+          "position": 6,
+          "name": "Domain configuration and LDAP",
+          "url": "https://adhammer.dev/guide.html#cat-6"
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "name": "Account lifecycle and hygiene",
+          "url": "https://adhammer.dev/guide.html#cat-7"
+        },
+        {
+          "@type": "ListItem",
+          "position": 8,
+          "name": "Domain and forest trusts",
+          "url": "https://adhammer.dev/guide.html#cat-8"
+        }
+      ]
+    }
+  ]
 }
 </script>
   <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
@@ -2603,8 +2689,8 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
   <section id="hero" aria-labelledby="question">
     <a href="/" class="brand" aria-label="ADhammer home"><img class="dragon-mark" src="assets/adhammer.png" width="54" height="54" alt="">ADhammer</a>
     <div class="intro">
-      <div class="audit-kicker">Active Directory <i></i> Read-only audit</div>
-      <h1 id="question"><span class="mask"><span>Who can reach</span></span> <span class="mask"><span>Domain Admins?</span></span></h1>
+      <div class="audit-kicker" id="audit-type">Active Directory <i></i> Read-only audit</div>
+      <h1 id="question" aria-describedby="audit-type"><span class="mask"><span>Who can reach</span></span> <span class="mask"><span>Domain Admins?</span></span></h1>
       <p>Trace hidden access paths and verify fixes with <a href="#checks">60 security checks</a>.</p>
       <div class="launch">
         <button id="follow">Trace original path <span aria-hidden="true">→</span></button>
@@ -2745,7 +2831,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="checks" class="sheet lit-page" aria-labelledby="checks-title" >
   <div class="split"><div><h2 id="checks-title">What does ADhammer check?</h2>
   <p class="lead"><span class="stat">60</span> read-only checks for on-premises Active Directory.</p></div></div>
-  <nav aria-label="Check categories"><a href="#cat-1"><span>01</span>Privileged access and groups<code>10</code></a>
+  <nav aria-label="Active Directory audit checklist categories"><a href="#cat-1"><span>01</span>Privileged access and groups<code>10</code></a>
 <a href="#cat-2"><span>02</span>Passwords and accounts<code>11</code></a>
 <a href="#cat-3"><span>03</span>Kerberos and service accounts<code>7</code></a>
 <a href="#cat-4"><span>04</span>Delegation<code>8</code></a>
@@ -3465,7 +3551,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="faq" class="sheet lit-page" aria-labelledby="faq-title" >
   <h2 id="faq-title">Before you run your first audit.</h2>
   <div class="questions"><details open><summary>Does an empty result mean the domain is clean?</summary><p>No. Missing reads and empty findings are not an all-clear. Run adhammer doctor first and continue only when it reports ready.</p></details>
-<details ><summary>How do I audit Active Directory without changing it?</summary><p>ADhammer runs a read-only audit over LDAPS and writes its findings to a JSON or HTML report.</p></details>
+<details ><summary>How do I audit Active Directory without changing it?</summary><p>ADhammer reads directory data over LDAPS and saves a local HTML or JSON report. Review the <a href="#checks">Active Directory audit checklist</a> to see which permissions, accounts and trusts it checks.</p></details>
 <details ><summary>How can I find indirect access to Domain Admins?</summary><p>Review the control paths in the report. A path can combine group membership with delegated permission to add members to another group.</p></details>
 <details ><summary>What does AddMember mean?</summary><p>It means the principal can add members to the target group. A reported path describes possible access. It does not show that someone changed the membership.</p></details>
 <details ><summary>How do I find accounts exposed to Kerberoasting?</summary><p>P-KerberoastableUser flags enabled users with a service principal name (SPN), excluding krbtgt. P-KerberoastAdmin flags enabled accounts with an SPN and adminCount=1. Verify current privileges separately.</p></details>
@@ -3474,7 +3560,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <details ><summary>How do I find inactive users and computers in Active Directory?</summary><p>All ages refer to 18 May 2025. S-Inactive flags replicated logon timestamps over 180 days old. S-StaleComputers uses the same threshold for enabled computers. P-DormantPrivileged uses 90 days for enabled accounts with adminCount=1. S-NeverLoggedOn flags enabled users over 90 days old without a usable timestamp. Verify the last sign-in separately.</p></details>
 <details ><summary>Can I find privileged accounts whose passwords never expire?</summary><p>A-PrivPwdNeverExpires flags enabled users with adminCount=1 and a non-expiring password. Confirm current privileges separately.</p></details>
 <details ><summary>How do I check whether SID filtering is enforced on a trust?</summary><p>T-SidFiltering flags possible gaps on trusts outside the forest. Verify the trust direction and effective filtering on the receiving side.</p></details>
-<details ><summary>What is the difference between the JSON and HTML reports?</summary><p>HTML presents findings for review. JSON gives you structured fields, including the source, relationship and destination of each path step.</p></details>
+<details ><summary>What is the difference between the JSON and HTML reports?</summary><p>The <a href="sample/original.html">sample HTML audit report</a> groups findings by severity and shows the access paths. The <a href="sample/original.json">JSON report</a> lists the source, relationship and destination of each step. Compare the <a href="sample/rescan.html">rescan report</a> to see what changed.</p></details>
 <details ><summary>How is ADhammer licensed?</summary><p>ADhammer is an open-source auditor for on-premises Active Directory, written in Rust and distributed under the MIT licence.</p></details></div>
   <script type="application/ld+json">
   {
@@ -3494,7 +3580,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
       "name": "How do I audit Active Directory without changing it?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "ADhammer runs a read-only audit over LDAPS and writes its findings to a JSON or HTML report."
+        "text": "ADhammer reads directory data over LDAPS and saves a local HTML or JSON report. Review the Active Directory audit checklist to see which permissions, accounts and trusts it checks."
       }
     },
     {
@@ -3566,7 +3652,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
       "name": "What is the difference between the JSON and HTML reports?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "HTML presents findings for review. JSON gives you structured fields, including the source, relationship and destination of each path step."
+        "text": "The sample HTML audit report groups findings by severity and shows the access paths. The JSON report lists the source, relationship and destination of each step. Compare the rescan report to see what changed."
       }
     },
     {
