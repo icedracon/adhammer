@@ -176,7 +176,7 @@ function stop(){
  clearTimeout(sleepTimer)
  sleepTimer=setTimeout(()=>{if(!live)ctx.suspend().catch(()=>{})},95)
 }
-async function activate(feedback){
+async function activate(feedback,rewind=false){
  clearTimeout(sleepTimer)
  try{
   if(!master)init()
@@ -188,7 +188,9 @@ async function activate(feedback){
   state('Sound on')
   ramp(master.gain,.83,.1)
   room()
-  if(feedback){
+  if(rewind&&scrollY<10&&!location.hash&&!still()){
+   window.dispatchEvent(new Event('ad:sound-intro'))
+  }else if(feedback||clip==='arrival'){
    if(clip!=='arrival')play('ring',.44,1,0,'ui')
    cuesBetween(-1,frame,true)
   }
@@ -198,14 +200,59 @@ async function activate(feedback){
   state('Retry sound')
  }
 }
+export async function openingAudio(){
+ if(waiting&&ctx?.state==='running')startSound(false)
+ if(!enabled||live)return
+ // Bound any delay on a slow connection. Late audio catches up to the video clock.
+ await Promise.race([loading?.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,480))])
+}
+function remember(enabled){
+ try{localStorage.setItem('adhammer.sound',enabled?'on':'off')}catch{}
+}
+let waiting=false
+function startSound(feedback=false,rewind=false){
+ waiting=false
+ enabled=true
+ state('Loading…')
+ return activate(feedback,rewind)
+}
+function tryAutoplay(){
+ if(!waiting||document.hidden)return
+ try{
+  if(!master)init()
+  // A blocked resume may stay pending until a real gesture. Never stall the movie.
+  const ready=()=>{
+   if(!waiting||document.hidden||ctx.state!=='running')return
+   startSound(true)
+  }
+  if(ctx.state==='running')ready()
+  else ctx.resume().then(ready).catch(()=>{})
+ }catch{
+  waiting=false
+  state('Retry sound')
+ }
+}
 if(toggle&&Context){
  toggle.hidden=false
+ let muted=false
+ try{muted=localStorage.getItem('adhammer.sound')==='off'}catch{}
+ if(!muted){
+  waiting=true
+  state('Play sound')
+  tryAutoplay()
+ }
  toggle.addEventListener('click',()=>{
-  enabled=!enabled
-  state(enabled?'Loading…':'Sound off')
-  if(enabled)activate(true)
-  else stop()
+  remember(!enabled)
+  if(enabled){
+   enabled=false
+   state('Sound off')
+   stop()
+  }else startSound(true,waiting&&(root.classList.contains('entering')||root.classList.contains('revealing')))
  })
+ document.addEventListener('click',e=>{
+  if(!waiting||!e.isTrusted||e.target.closest('#sound,#pause,#skip-intro'))return
+  startSound(false)
+ },true)
  document.addEventListener('click',e=>{
   if(!live||ctx.currentTime-lastClick<.1)return
   const el=e.target.closest('.switch [data-scan],[data-tech],.cell')
@@ -223,8 +270,9 @@ if(toggle&&Context){
  })
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden)stop()
+  else if(waiting)tryAutoplay()
   else if(enabled)activate(false)
  })
  window.addEventListener('pagehide',stop)
- window.addEventListener('pageshow',()=>{if(enabled&&!document.hidden)activate(false)})
+ window.addEventListener('pageshow',e=>{if(e.persisted&&enabled&&!document.hidden)activate(false)})
 }

@@ -1,4 +1,4 @@
-import {score,endIntro} from './sound.js'
+import {score,endIntro,openingAudio} from './sound.js'
 
 const unit=x=>Math.min(1,Math.max(0,x))
 const ramp=(a,b,t)=>{const k=unit((t-a)/(b-a));return k*k*(3-2*k)}
@@ -274,9 +274,10 @@ export function entrance(player,still){
   })
   film.src='media/gaze.mp4'
   film.playbackRate=1.32
-  film.play().catch(done)
+  openingAudio().then(()=>{if(!over)film.play().catch(done)})
   fx=painter(canvas)
  }
  replay.addEventListener('click',start)
+ window.addEventListener('ad:sound-intro',start)
  if(root.classList.contains('entering'))start()
 }

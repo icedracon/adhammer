@@ -4,23 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050c15">
-<title>ADhammer — See who can gain admin access</title>
-<meta name="description" content="Explore hidden access paths in Active Directory. Compare sample audits, explore attack techniques and browse 60 read-only checks.">
+<title>ADhammer — Open-Source Active Directory Audit Tool</title>
+<meta name="description" content="See who can reach Domain Admins. Explore a read-only Active Directory audit, trace hidden access paths and compare sample reports before and after a fix.">
 <link rel="canonical" href="https://adhammer.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ADhammer">
 <meta property="og:url" content="https://adhammer.dev/">
 <meta name="twitter:card" content="summary">
-<meta property="og:title" content="ADhammer — See who can gain admin access">
-<meta name="twitter:title" content="ADhammer — See who can gain admin access">
-<meta property="og:description" content="Explore hidden access paths in Active Directory. Compare sample audits, explore attack techniques and browse 60 read-only checks.">
-<meta name="twitter:description" content="Explore hidden access paths in Active Directory. Compare sample audits, explore attack techniques and browse 60 read-only checks.">
+<meta property="og:title" content="ADhammer — Open-Source Active Directory Audit Tool">
+<meta name="twitter:title" content="ADhammer — Open-Source Active Directory Audit Tool">
+<meta property="og:description" content="See who can reach Domain Admins. Explore a read-only Active Directory audit, trace hidden access paths and compare sample reports before and after a fix.">
+<meta name="twitter:description" content="See who can reach Domain Admins. Explore a read-only Active Directory audit, trace hidden access paths and compare sample reports before and after a fix.">
 <meta property="og:image" content="https://adhammer.dev/assets/adhammer.png">
 <meta name="twitter:image" content="https://adhammer.dev/assets/adhammer.png">
 <meta property="og:image:alt" content="Silver dragon wrapped around a hammer">
 <meta name="twitter:image:alt" content="Silver dragon wrapped around a hammer">
 <meta property="og:image:width" content="1254">
 <meta property="og:image:height" content="1254">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://adhammer.dev/#website",
+      "url": "https://adhammer.dev/",
+      "name": "ADhammer",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://adhammer.dev/#software",
+      "name": "ADhammer",
+      "url": "https://adhammer.dev/",
+      "image": "https://adhammer.dev/assets/adhammer.png",
+      "applicationCategory": "SecurityApplication",
+      "description": "Open-source Active Directory audit tool for reviewing permissions and comparing access paths.",
+      "license": "https://opensource.org/license/mit",
+      "sameAs": [
+        "https://github.com/icedracon/adhammer",
+        "https://crates.io/crates/adhammer"
+      ],
+      "offers": {
+        "@type": "Offer",
+        "price": 0,
+        "priceCurrency": "USD"
+      }
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://adhammer.dev/#page",
+      "url": "https://adhammer.dev/",
+      "name": "ADhammer — Open-Source Active Directory Audit Tool",
+      "description": "See who can reach Domain Admins. Explore a read-only Active Directory audit, trace hidden access paths and compare sample reports before and after a fix.",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://adhammer.dev/#website"
+      },
+      "about": {
+        "@id": "https://adhammer.dev/#software"
+      }
+    }
+  ]
+}
+</script>
 <link rel="icon" type="image/png" href="assets/adhammer.png">
 <link rel="apple-touch-icon" href="assets/adhammer.png">
 <link rel="preload" href="assets/inter.woff2" as="font" crossorigin>
@@ -92,7 +139,7 @@
  <div class="intro">
    <div class="audit-kicker"><i></i> Active Directory audit</div>
    <h1 id="question"><span class="mask"><span>Who holds</span></span> <span class="mask"><span>the keys?</span></span></h1>
-   <p>See who could gain admin access.</p>
+   <p>See who can reach Domain Admins.</p>
    <div class="launch"><a class="cta" id="follow" href="#fix">Explore paths <span>↓</span></a><a id="heroReport" href="sample/original.html">Open report <span>↗</span></a></div>
  </div>
  <div id="map21" role="img" aria-label="Original sample. Alice belongs to Helpdesk, which can add members to IT-Ops. IT-Ops belongs to Domain Admins.">
@@ -169,12 +216,12 @@
    <div>
     <div class="eyebrow">ADhammer <i></i> Open source</div>
     <h2 id="run-title">Check <em>your domain.</em></h2>
-    <p class="dek">Run a read-only audit of your Active Directory.</p>
+    <p class="dek">Run a read-only Active Directory audit with ADhammer. Compare access paths before and after a fix.</p>
     <div class="launch"><a class="cta" href="guide.html#run">Run an audit <span>↗</span></a><a href="sample/rescan.html">Sample report <span>↗</span></a></div>
    </div>
  </div>
 </section>
 </main>
-<footer><a href="#hero" class="brand"><img class="dragon-mark" src="assets/adhammer.png" width="54" height="54" alt="">ADhammer</a><nav aria-label="Links"><a href="guide.html#faq">FAQ</a><a href="guide.html#report">HTML &amp; JSON</a><a href="https://github.com/icedracon/adhammer" rel="noreferrer">GitHub ↗</a></nav></footer>
+<footer><a href="#hero" class="brand"><img class="dragon-mark" src="assets/adhammer.png" width="54" height="54" alt="">ADhammer</a><nav aria-label="Links"><a href="guide.html">Audit guide</a><a href="guide.html#faq">FAQ</a><a href="guide.html#report">HTML &amp; JSON</a><a href="https://github.com/icedracon/adhammer" rel="noreferrer">GitHub ↗</a></nav></footer>
 <script type="application/json" id="audit-data">{"acts":[{"name":"Kerberoasting","id":"T1558.003","refs":[{"id":"P-KerberoastAdmin","name":"Service principal name on an account with adminCount=1"},{"id":"P-KerberoastableUser","name":"Enabled user account with an SPN"},{"id":"A-Rc4Kerberos","name":"Possible RC4 fallback for a service principal"}],"art":2,"label":"Service accounts","note":"A backup account has powerful permissions. Does it still need them?","remains":true},{"name":"Valid Accounts","id":"T1078","refs":[{"id":"P-DcsyncPath","name":"Low-cost control path to Tier-0"},{"id":"P-SensitiveGroups","name":"Sensitive groups with members"},{"id":"S-UnsupportedOs","name":"Computer reports a legacy operating system name"},{"id":"P-AdminDelegatable","name":"Missing delegation restriction on an account with adminCount=1"},{"id":"A-PrivPwdNeverExpires","name":"Non-expiring password on a user with adminCount=1"},{"id":"A-MachineAccountQuota","name":"Positive machine account quota"},{"id":"A-ProtectedUsers","name":"Empty Protected Users group"},{"id":"S-Inactive","name":"Old replicated logon timestamp"}],"art":1,"label":"Account access","note":"A password that never expires may leave an old account within reach.","remains":true},{"name":"DCSync","id":"T1003.006","refs":[{"id":"P-DcsyncPath","name":"Low-cost control path to Tier-0"}],"art":0,"label":"Admin rights","note":"Group membership gives IT-Ops a direct path to the domain’s most powerful accounts.","remains":true},{"name":"Golden Ticket","id":"T1558.001","refs":[{"id":"A-KrbtgtAge","name":"krbtgt password age of at least 180 days"}],"art":6,"label":"Old keys","note":"The key behind sign-in tickets needs a rotation review.","remains":true},{"name":"Silver Ticket","id":"T1558.002","refs":[{"id":"P-UnconstrainedDelegation","name":"Unconstrained delegation outside primary group 516"}],"art":3,"label":"Delegated trust","note":"The file server was trusted to act on behalf of other users.","remains":false},{"name":"AS-REP Roasting","id":"T1558.004","refs":[{"id":"P-AsrepRoast","name":"Kerberos pre-authentication disabled"}],"art":5,"label":"Sign-in checks","note":"A kiosk account was missing a check that normally comes before sign-in.","remains":false}],"paths":[{"stays":false,"from":"Alice","to":"Domain Admins","chain":["Alice","Helpdesk","IT-Ops","Domain Admins"]},{"stays":false,"from":"Helpdesk","to":"Domain Admins","chain":["Helpdesk","IT-Ops","Domain Admins"]},{"stays":true,"from":"IT-Ops","to":"Domain Admins","chain":["IT-Ops","Domain Admins"]},{"stays":false,"from":"File server","to":"Controllers","chain":["File server","DC01","Controllers"]},{"stays":false,"from":"File server","to":"DC01","chain":["File server","DC01"]}],"groups":["Admin rights","Passwords","Service accounts","Delegation","Certificates","Domain settings","Account age","Trusts"]}</script>
 </body></html>
