@@ -95,6 +95,15 @@ Read the [security policy](SECURITY.md), [validation ledger](docs/VALIDATION.md)
 
 <br />
 
+## What's new in v1.6.3
+
+- **Age checks read the real clock.** Nine time-based checks (krbtgt age,
+  inactive accounts, stale computers, LAPS expiry and more) had been measuring
+  from a date fixed in the source, so they under-reported by months. They now
+  measure from the scan time — re-run a scan to catch what earlier runs missed.
+- Internal cleanup of synthetic test fixtures; no behaviour change beyond the
+  age fix.
+
 ## What ships in v1.6.1
 
 Survives Active Directory domain controllers that **enforce LDAP channel

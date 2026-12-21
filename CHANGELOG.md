@@ -5,7 +5,7 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
-## [1.6.3] — Correct age clock and scrub lab identifiers
+## [1.6.3] — 2026-12-22 — Correct age clock and scrub lab identifiers
 
 ### Security
 

@@ -10,7 +10,7 @@ rust-version.workspace = true
 readme = "../README.md"
 exclude = ["docs/readme-banner.svg"]
 homepage = "https://adhammer.dev/"
-documentation = "https://docs.rs/adhammer"
+documentation = "https://adhammer.dev/guide.html"
 keywords = ["active-directory", "kerberos", "pentesting", "bloodhound", "adcs"]
 categories = ["command-line-utilities", "authentication", "cryptography", "network-programming"]
 
