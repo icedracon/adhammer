@@ -7,7 +7,7 @@ use adhammer_core::AdObject;
 use adhammer_graph::{ControlGraph, ControlPrimitive};
 use std::collections::HashMap;
 
-const DOMAIN: &str = "S-1-5-21-188340184-197284216-3369952227";
+const DOMAIN: &str = "S-1-5-21-1000000000-2000000000-3000000000";
 
 fn sid(s: &str) -> Sid {
     Sid::parse(s).expect("test SID parses")

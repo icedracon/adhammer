@@ -160,11 +160,11 @@ mod redact_tests {
             "attack",
             "golden",
             "--krbtgt-aes256",
-            "8a8415e2a4b4a89bda80b458c4d73da2",
+            "deadbeefdeadbeefdeadbeefdeadbeef",
             "--user",
             "Administrator",
         ]));
-        assert!(!got.contains("8a8415e2"));
+        assert!(!got.contains("deadbeef"));
         assert!(got.contains("--user Administrator"));
     }
 

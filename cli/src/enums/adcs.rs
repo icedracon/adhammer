@@ -8,8 +8,12 @@ use crate::ui;
 
 /// Enumerate enterprise CAs and actively check each for ESC8 web-enrollment exposure. ESC8 is
 /// relay-only, so it can't be decided from the passive LDAP snapshot — this probes the CA host.
-pub(crate) async fn adcsenum(a: DnsArgs) -> Result<()> {
+pub(crate) async fn adcsenum(mut a: DnsArgs) -> Result<()> {
     use adhammer_collector::{Collector, LdapConfig};
+    // Resolve env:VAR / @file:PATH / $ADHAMMER_PASSWORD, matching every other LDAP
+    // subcommand. Without this an empty --password silently anonymous-binds, and the
+    // Configuration-NC CA read fails with noSuchObject on a hardened DC.
+    a.password = crate::resolve_secret(&a.password, "ADHAMMER_PASSWORD")?;
     let cfg = LdapConfig {
         url: a.url.clone(),
         bind_dn: a.user.clone(),

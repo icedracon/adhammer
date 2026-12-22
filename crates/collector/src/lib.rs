@@ -544,6 +544,15 @@ impl Collector {
         // and NTLM is compiled in, retry with sasl_ntlm_bind so the CBT path
         // engages transparently.
         let bind_dn = qualify_bind(&cfg.bind_dn, domain);
+        // A non-empty username with an empty password binds ANONYMOUSLY on AD (rc=0),
+        // silently scoping out the Configuration NC and protected objects. Warn so the
+        // operator notices before the results look mysteriously empty.
+        if !bind_dn.trim().is_empty() && cfg.password.expose_secret().is_empty() {
+            tracing::warn!(
+                "username {bind_dn:?} given but password is empty — this binds ANONYMOUSLY \
+                 (set $ADHAMMER_PASSWORD, or pass --password env:VAR / @file:PATH)"
+            );
+        }
         let simple_rc = ldap
             .simple_bind(&bind_dn, cfg.password.expose_secret())
             .await?;

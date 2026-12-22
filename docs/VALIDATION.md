@@ -115,9 +115,9 @@ Every row below records:
 |---|---|---|---|---|
 | `check adcs` — ESC1-15 static analysis (ms-crtd) | supported | ms-crtd rule pack unit tests + live enumeration | 2025 | — |
 | `attack esc1` (WS-ESC1-EXPLOIT) | supported | 6-stage checklist + live on lab CA | 2025 lab CA | 2019 + 2022 |
-| `attack esc17` — enrollee-supplies-subject server-auth cert (MS-ICPR) | validation owed | unit + offline tests; no live CA receipt this cycle | — | live-validate against a lab CA |
-| `attack forge` (ESC12) — offline CA cert forge from a recovered CA key | validation owed | unit + offline tests; no live chain receipt this cycle | — | live-validate the forged-cert auth chain |
-| `attack pre2k` — pre-Windows-2000 default-password AS-REQ | validation owed | unit tests (derive / principal / list); AS-REQ path not live-proven | — | live-validate against a pre-created computer account |
+| `attack esc17` — enrollee-supplies-subject server-auth cert (MS-ICPR) | supported | live: MS-ICPR issued a dNSName-SAN server-auth cert against a lab enterprise CA (CSR→SMB/IPC$→ICPR→ISSUED) | unit + offline tests | — |
+| `attack forge` (ESC12) — offline CA cert forge from a recovered CA key | supported | live: forged a leaf cert from the recovered CA key; PKINIT authenticated as Administrator and received a TGT | unit + offline tests; unPAC NT-hash recovery on 2025 DCs is a separate pending item (creds returned inside the ticket PAC) | — |
+| `attack pre2k` — pre-Windows-2000 default-password AS-REQ | supported | live: AS-REQ with the derived default password returned a TGT and flagged a real vuln computer account VULNERABLE | unit tests (derive / principal / list) | — |
 | `attack esc4` — template DACL abuse | supported | live | 2025 | 2019 + 2022 |
 | `attack icpr-esc1` — MS-ICPR CSR marshaled | offline-only | ms-icpr unit tests + offline preflight; wire complete | — | live submission receipt (WS-ESC3-CHAIN partial) |
 | `attack shadowcred` — msDS-KeyCredentialLink write + PKINIT | supported | live | 2025 | 2019 + 2022 |
