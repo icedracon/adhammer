@@ -5,6 +5,18 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [1.7.1] — 2026-12-22 — enum adcs anonymous-bind fix; lab-identifier scrub; ADCS/attack chains live-validated
+
+### Fixed
+- `enum adcs` now resolves the password like every other LDAP subcommand. An empty `--password` (secret supplied via `$ADHAMMER_PASSWORD` / `env:` / `@file:`) previously bound ANONYMOUSLY, so the Configuration-NC CA read failed with `noSuchObject` and reported zero enterprise CAs on a populated forest.
+
+### Security
+- Scrubbed two real lab identifiers that slipped the 1.6.3 pass: a krbtgt-key fragment used as a redaction-test input, and a real domain SID in a graph path test — both replaced with the synthetic conventions. (These were present since 1.7.0.)
+
+### Changed
+- `collector`: warn when a username is supplied but the resolved password is empty (silent anonymous bind).
+- Validation ledger: `attack esc17`, `attack pre2k`, and `attack forge` promoted to live-validated against a Server 2025 lab DC — esc17 issued a dNSName-SAN server-auth cert via MS-ICPR; pre2k's AS-REQ with the derived default password returned a TGT on a real vulnerable account; forge's cert PKINIT-authenticated as Administrator and received a TGT.
+
 ## [1.7.0] — 2026-12-22 — AD CS ESC17/ESC12 + CA-side audit, password-quality, Exchange & SCCM, pre2k
 
 ### Added
