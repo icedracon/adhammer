@@ -5,7 +5,7 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
-## [1.7.0] — 2026-12-22 — AD CS ESC17 + ESC12
+## [1.7.0] — 2026-12-22 — AD CS ESC17/ESC12 + CA-side audit, password-quality, Exchange & SCCM, pre2k
 
 ### Added
 
