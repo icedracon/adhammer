@@ -14,6 +14,12 @@ documentation = "https://adhammer.dev/guide.html"
 keywords = ["active-directory", "kerberos", "pentesting", "bloodhound", "adcs"]
 categories = ["command-line-utilities", "authentication", "cryptography", "network-programming"]
 
+[lib]
+# Documentation landing page for docs.rs (the crate was binary-only through 1.6.x,
+# so its docs build produced nothing). Thin re-export facade over the workspace libs.
+name = "adhammer"
+path = "src/lib.rs"
+
 [[bin]]
 name = "adhammer"
 path = "src/main.rs"
