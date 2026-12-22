@@ -19,6 +19,11 @@ All notable changes to ADhammer are documented here. Format loosely follows
   principal from a recovered CA cert+key (the post-host-compromise step).
 - Both wired into the interactive wizard and guided mode; registry-ESC banners
   now include ESC12.
+- **SCCM / MECM privilege audit** (`P-Sccm`). When Configuration Manager is deployed
+  (the System Management container is present) it flags the site servers as Tier-0
+  and, ESC5-style, flags a broad/low-privileged principal writable on the
+  System Management container (rogue Management Point -> SCCM client takeover).
+  Passive; builds the scored finding on top of the existing `enum sccm`.
 - **On-prem Exchange privilege audit** (`P-Exchange`). Flags populated high-privilege
   Exchange groups (Organization Management, Exchange Windows Permissions, Exchange
   Trusted Subsystem) and "PrivExchange" — an Exchange group holding

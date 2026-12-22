@@ -20,6 +20,7 @@ pub mod hygiene;
 pub mod privileged;
 pub mod privileged_extra;
 pub mod rules;
+pub mod sccm;
 pub mod stale;
 pub mod trusts;
 pub mod util;
@@ -42,6 +43,7 @@ pub fn registry() -> Vec<Box<dyn Check>> {
     vec![
         Box::new(adcs_ca::CaSideHygiene),
         Box::new(exchange::ExchangePrivilege),
+        Box::new(sccm::SccmPrivilege),
         Box::new(privileged::AsrepRoastable),
         Box::new(privileged::KerberoastableAdmin),
         Box::new(privileged::UnconstrainedDelegation),

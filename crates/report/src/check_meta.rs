@@ -380,6 +380,14 @@ pub fn describe(id: &str) -> CheckMeta {
             control_areas: &["ADP-12", "ADP-13"],
             kill_chain_phase: "privilege-escalation",
         },
+        "P-Sccm" => CheckMeta {
+            title: "SCCM / MECM deployment and System Management container ACL",
+            hypothetical_impact: "SCCM site servers can push software to every managed host; a broad principal writable on the System Management container can take over SCCM clients and reach the site servers (Tier-0).",
+            remediation: "Treat SCCM site servers as Tier-0, restrict the System Management container ACL to site-server machine accounts, and move off the legacy Network Access Account.",
+            mitre: &["T1072"],
+            control_areas: &["ADP-04", "ADP-15"],
+            kill_chain_phase: "lateral-movement",
+        },
         "P-Exchange" => CheckMeta {
             title: "On-prem Exchange privilege (groups + PrivExchange domain write)",
             hypothetical_impact: "A member of a high-privilege Exchange group, or an Exchange group with WriteDACL on the domain head, can grant itself DS-Replication rights and run DCSync.",
