@@ -152,7 +152,7 @@ pub(crate) async fn pwquality(a: PwqualityArgs) -> Result<()> {
         .iter()
         .filter(|(nt, users)| users.len() > 1 && nt.as_str() != EMPTY_NT)
         .collect();
-    reuse.sort_by(|x, y| y.1.len().cmp(&x.1.len()));
+    reuse.sort_by_key(|(_, users)| std::cmp::Reverse(users.len()));
 
     // Optional: match against a user-supplied NTLM list, streamed so the file
     // size never bounds memory (the dump's hashes are the small set).
