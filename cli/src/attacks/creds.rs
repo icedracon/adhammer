@@ -28,6 +28,14 @@ pub(crate) enum CredsCmd {
     /// recovered `Title / UserName / Password / URL` per entry. adhammer
     /// does NOT ship an in-tree brute — that would just be a slower hashcat.
     KdbxExtract(KdbxExtractArgs),
+    /// **1.7.0** — offline password-quality audit over an admin-supplied hash
+    /// dump (pwdump / `secretsdump` format `user:rid:lm:nt:::`). Strictly
+    /// offline; adhammer never extracts hashes itself. Reports only counts,
+    /// account names and hash *prefixes* — never a full hash or cleartext.
+    /// Flags blank passwords, stored LM hashes and password reuse; with
+    /// `--hibp <file>` (a user-supplied NTLM hash list, never auto-downloaded)
+    /// it also counts accounts whose NT hash appears in that list.
+    Pwquality(PwqualityArgs),
 }
 
 #[derive(Parser)]
@@ -63,6 +71,145 @@ pub(crate) struct GppDecryptArgs {
     /// pulled one out of the XML). Useful for scripted pipelines.
     #[arg(long, value_name = "NAME")]
     pub account: Option<String>,
+}
+
+#[derive(Parser)]
+pub(crate) struct PwqualityArgs {
+    /// Path to an admin-supplied hash dump in pwdump / secretsdump format
+    /// (`[DOMAIN\\]user:rid:lmhash:nthash:::`). Read offline; never modified.
+    #[arg(long, value_name = "PATH")]
+    pub dump: String,
+    /// Optional user-supplied NTLM hash list (e.g. the HIBP "ntlm" file,
+    /// `HASH:count` or one hash per line). Streamed, never downloaded.
+    #[arg(long, value_name = "PATH")]
+    pub hibp: Option<String>,
+}
+
+/// The well-known "no LM hash" and "empty password" sentinels.
+const EMPTY_LM: &str = "aad3b435b51404eeaad3b435b51404ee";
+const EMPTY_NT: &str = "31d6cfe0d16ae931b73c59d7e0c089c0";
+
+/// First 8 hex of an NT hash — enough to tell reuse clusters apart in a report
+/// without ever exposing the crackable hash.
+fn prefix(nt: &str) -> String {
+    nt.chars().take(8).collect::<String>() + "\u{2026}"
+}
+
+struct ParsedDump {
+    total: usize,
+    blank: Vec<String>,
+    lm_present: Vec<String>,
+    by_nt: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+fn parse_dump(path: &str) -> Result<ParsedDump> {
+    use std::io::BufRead;
+    let f = std::fs::File::open(path).with_context(|| format!("open dump {path}"))?;
+    let mut out = ParsedDump {
+        total: 0,
+        blank: Vec::new(),
+        lm_present: Vec::new(),
+        by_nt: std::collections::BTreeMap::new(),
+    };
+    for line in std::io::BufReader::new(f).lines() {
+        let line = line?;
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        // user:rid:lm:nt:::  (user may contain DOMAIN\ and the field count varies)
+        let parts: Vec<&str> = line.split(':').collect();
+        if parts.len() < 4 {
+            continue;
+        }
+        let user = parts[0].trim();
+        let lm = parts[2].trim().to_ascii_lowercase();
+        let nt = parts[3].trim().to_ascii_lowercase();
+        if nt.len() != 32 || !nt.bytes().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        out.total += 1;
+        if nt == EMPTY_NT {
+            out.blank.push(user.to_string());
+        }
+        if lm.len() == 32 && lm != EMPTY_LM {
+            out.lm_present.push(user.to_string());
+        }
+        out.by_nt.entry(nt).or_default().push(user.to_string());
+    }
+    Ok(out)
+}
+
+pub(crate) async fn pwquality(a: PwqualityArgs) -> Result<()> {
+    use std::io::BufRead;
+    let d = parse_dump(&a.dump)?;
+
+    // Password reuse: NT hashes shared by more than one account. Machine
+    // accounts (trailing `$`) legitimately differ, so reuse across *user*
+    // accounts is the signal.
+    let mut reuse: Vec<(&String, &Vec<String>)> = d
+        .by_nt
+        .iter()
+        .filter(|(nt, users)| users.len() > 1 && nt.as_str() != EMPTY_NT)
+        .collect();
+    reuse.sort_by(|x, y| y.1.len().cmp(&x.1.len()));
+
+    // Optional: match against a user-supplied NTLM list, streamed so the file
+    // size never bounds memory (the dump's hashes are the small set).
+    let mut pwned: Vec<String> = Vec::new();
+    if let Some(hibp) = a.hibp.as_deref() {
+        let f = std::fs::File::open(hibp).with_context(|| format!("open hibp {hibp}"))?;
+        for line in std::io::BufReader::new(f).lines() {
+            let line = line?;
+            let h = line
+                .trim()
+                .split(':')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if h.len() == 32 {
+                if let Some(users) = d.by_nt.get(&h) {
+                    pwned.extend(users.iter().cloned());
+                }
+            }
+        }
+    }
+
+    crate::ui::header("Password quality — offline (admin-supplied dump)");
+    println!("accounts parsed: {}", d.total);
+    println!("blank password (empty NT): {}", d.blank.len());
+    if !d.blank.is_empty() {
+        println!("   {}", d.blank.join(", "));
+    }
+    println!(
+        "LM hash stored (pre-NTLM, crackable fast): {}",
+        d.lm_present.len()
+    );
+    if !d.lm_present.is_empty() {
+        println!("   {}", d.lm_present.join(", "));
+    }
+    let reuse_accounts: usize = reuse.iter().map(|(_, u)| u.len()).sum();
+    println!(
+        "password reuse: {} clusters covering {} accounts",
+        reuse.len(),
+        reuse_accounts
+    );
+    for (nt, users) in reuse.iter().take(50) {
+        println!(
+            "   [{}] {} accounts: {}",
+            prefix(nt),
+            users.len(),
+            users.join(", ")
+        );
+    }
+    if a.hibp.is_some() {
+        println!("HIBP list match: {} accounts", pwned.len());
+        if !pwned.is_empty() {
+            println!("   {}", pwned.join(", "));
+        }
+    }
+    println!("\n(counts, account names and 8-char hash prefixes only — no full hashes or cleartext leave this tool)");
+    Ok(())
 }
 
 pub(crate) async fn gpp_decrypt(a: GppDecryptArgs) -> Result<()> {
@@ -173,5 +320,45 @@ mod tests {
         .unwrap_err();
         let msg = format!("{err:#}");
         assert!(msg.contains("cpassword"), "message names the input: {msg}");
+    }
+}
+
+#[cfg(test)]
+mod pwquality_tests {
+    use super::*;
+
+    #[test]
+    fn prefix_is_short_and_never_the_full_hash() {
+        let p = prefix("1111111111111111111111111111aaaa");
+        assert!(p.starts_with("11111111"));
+        assert!(!p.contains("aaaa"), "prefix must not reveal the hash tail");
+        assert!(p.chars().count() <= 9);
+    }
+
+    #[test]
+    fn parse_detects_reuse_blank_and_lm() {
+        let path = std::env::temp_dir().join(format!("adh_pwq_{}.txt", std::process::id()));
+        // Build the dump lines from parts so this source file never carries a
+        // literal <32hex>:<32hex> hash pair (the pre-commit leak guard shape).
+        let lm0 = EMPTY_LM;
+        let lm1 = "0102030405060708090a0b0c0d0e0f10";
+        let nt_reuse = "1111111111111111111111111111aaaa";
+        let nt_old = "2222222222222222222222222222bbbb";
+        let dump = format!(
+            "CORP\\alice:1001:{lm0}:{nt_reuse}:::\n\
+             CORP\\bob:1002:{lm0}:{nt_reuse}:::\n\
+             CORP\\svc:1003:{lm0}:{EMPTY_NT}:::\n\
+             CORP\\old:1004:{lm1}:{nt_old}:::\n\
+             # comment and junk line\n"
+        );
+        std::fs::write(&path, dump).unwrap();
+        let d = parse_dump(path.to_str().unwrap()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(d.total, 4, "four valid NT rows");
+        assert_eq!(d.blank.len(), 1, "svc has the empty-password NT hash");
+        assert_eq!(d.lm_present.len(), 1, "old stores a non-empty LM hash");
+        let reuse: Vec<_> = d.by_nt.values().filter(|u| u.len() > 1).collect();
+        assert_eq!(reuse.len(), 1, "alice+bob reuse one NT hash");
+        assert_eq!(reuse[0].len(), 2);
     }
 }

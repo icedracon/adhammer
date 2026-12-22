@@ -19,6 +19,11 @@ All notable changes to ADhammer are documented here. Format loosely follows
   principal from a recovered CA cert+key (the post-host-compromise step).
 - Both wired into the interactive wizard and guided mode; registry-ESC banners
   now include ESC12.
+- **Offline password-quality audit** (`creds pwquality`). Strictly offline over an
+  admin-supplied pwdump/secretsdump file: flags blank passwords, stored LM hashes
+  and password reuse, and (with a user-supplied `--hibp` NTLM list, never
+  downloaded) counts accounts whose NT hash appears in it. Reports only counts,
+  account names and 8-char hash prefixes — never a full hash or cleartext.
 - **Pre-publish leak scan.** `scripts/prepublish_leak_scan.py` fails the release
   (and CI) if a packaged crate carries a non-synthetic internal AD identifier —
   domain, private IP, NetBIOS host or NT:LM hash pair — with synthetic

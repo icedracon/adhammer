@@ -1087,6 +1087,7 @@ fn cmd_label(cmd: &Command) -> &'static str {
         Command::Creds(c) => match c {
             attacks::creds::CredsCmd::GppDecrypt(_) => "creds gpp-decrypt",
             attacks::creds::CredsCmd::KdbxExtract(_) => "creds kdbx-extract",
+            attacks::creds::CredsCmd::Pwquality(_) => "creds pwquality",
         },
         Command::Ldap(l) => match l {
             attacks::ldap::LdapCmd::Auth(_) => "ldap auth",
@@ -1212,6 +1213,9 @@ async fn dispatch(cmd: Command) -> Result<()> {
         }
         Command::Creds(attacks::creds::CredsCmd::KdbxExtract(a)) => {
             attacks::creds::kdbx_extract(a).await
+        }
+        Command::Creds(attacks::creds::CredsCmd::Pwquality(a)) => {
+            attacks::creds::pwquality(a).await
         }
         Command::Ldap(attacks::ldap::LdapCmd::Auth(a)) => attacks::ldap::auth(a).await,
         Command::Lsa(attacks::lsa_offline::LsaCmd::LsassParse(a)) => {
