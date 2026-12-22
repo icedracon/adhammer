@@ -275,6 +275,9 @@ enum EnumCmd {
     Dns(enums::dns::DnsArgs),
     /// Enumerate enterprise CAs and probe each for ESC8 web-enrollment exposure.
     Adcs(enums::dns::DnsArgs),
+    /// ESC8 web-enrollment EPA probe (opt-in, active). Tests whether the CA's HTTP(S) enrollment enforces channel binding.
+    #[command(name = "esc8-epa")]
+    Esc8(enums::esc8::Esc8Args),
     /// Registry-only AD CS ESC checks (ESC6/7/10/11/12/16) over MS-RRP — needs Remote Registry.
     Esc(enums::esc_registry::EscArgs),
     /// DC posture over MS-RRP + pipes: LDAP signing / channel binding + Spooler (relay/coercion enablers).
@@ -1005,6 +1008,7 @@ fn cmd_label(cmd: &Command) -> &'static str {
             EnumCmd::Lsa(_) => "enum lsa",
             EnumCmd::Net(_) => "enum net",
             EnumCmd::Dns(_) => "enum dns",
+            EnumCmd::Esc8(_) => "enum esc8-epa",
             EnumCmd::Adcs(_) => "enum adcs",
             EnumCmd::Esc(_) => "enum esc",
             EnumCmd::Posture(_) => "enum posture",
@@ -1120,6 +1124,7 @@ async fn dispatch(cmd: Command) -> Result<()> {
         Command::Enum(EnumCmd::Net(a)) => enums::net::netenum(a).await,
         Command::Enum(EnumCmd::Dns(a)) => enums::dns::dnsenum(a).await,
         Command::Enum(EnumCmd::Adcs(a)) => enums::adcs::adcsenum(a).await,
+        Command::Enum(EnumCmd::Esc8(a)) => enums::esc8::probe(a).await,
         Command::Enum(EnumCmd::Esc(a)) => enums::esc_registry::esc_registry_scan(a).await,
         Command::Enum(EnumCmd::Posture(a)) => enums::posture::posture_scan(a).await,
         Command::Enum(EnumCmd::Sessions(a)) => enums::sessions::sessions(a).await,

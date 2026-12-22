@@ -11,6 +11,7 @@
 pub(crate) mod adcs;
 pub(crate) mod anon_services;
 pub(crate) mod dns;
+pub(crate) mod esc8;
 pub(crate) mod esc_registry;
 pub(crate) mod host;
 pub(crate) mod krb;
