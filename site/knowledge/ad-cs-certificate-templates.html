@@ -109,34 +109,42 @@
  <div class="label"><span class="star" aria-hidden="true">✦</span><a href="./">Knowledge</a> <i></i> Guide 05 / 08</div>
  <h1>AD CS <em>templates</em></h1>
  <p>Who may request a certificate, and who sets the rules?</p>
- <div class="actions"><a class="cta" href="#review">Read guide <span>↓</span></a><a href="#checks">View 4 checks <span>↓</span></a></div>
+ <div class="actions"><a class="cta" href="#review">Read guide <span>↓</span></a><a href="#checks">View 5 checks <span>↓</span></a></div>
 </div></div>
 <div class="reading wrap" id="review">
- <aside><nav aria-label="On this page"><span class="label">In this guide</span><a href="#review">The review</a><a href="#example">Sample comparison</a><a href="#checks">Related checks</a><a href="#sources">Sources</a></nav></aside>
+ <aside><nav aria-label="On this page"><span class="label">In this guide</span><a href="#review">The review</a><a href="#inventory">Inventory accuracy</a><a href="#example">Sample comparison</a><a href="#checks">Related checks</a><a href="#sources">Sources</a></nav></aside>
  <article>
  <p class="by">ADhammer &nbsp; · &nbsp; <time datetime="2026-12-22">22 December 2026</time></p>
  <p class="intro">A certificate template defines the rules a certification authority uses when issuing a certificate. Review the purpose of the template alongside who can request a certificate and who can change those rules.</p>
  <h2>Trace a certificate to its purpose</h2><p>Start with a familiar use, such as identifying a managed device. Compare the intended device population with the identities allowed to enroll. Then confirm which certification authorities actually issue that template.</p>
  <h2>Separate enrollment from administration</h2><p>Permission to request a certificate and permission to edit the template are different responsibilities. A key credential attached to a directory account is a separate record again. Capture an owner for each.</p>
- <section id="example"><div class="label">Sample comparison</div><h2>An empty section needs context</h2><p>Neither sample lists a certificate or key credential finding. The reports alone do not establish which templates were visible or whether any authority was in scope. Check the inventory before treating the review as complete.</p>
+ <section id="inventory">
+  <div class="label">ADhammer v1.7.1</div>
+  <h2>Why would a known authority be missing?</h2>
+  <p>Suppose your certificate administrator lists two enterprise authorities and an earlier inventory shows zero. First confirm the identity used to read the directory. An anonymous connection may succeed while leaving the certificate records out of view.</p>
+  <p>Version 1.7.1 resolves the supplied password before the inventory starts. The collector warns if it has a username and an empty password. Compare the results with the administrator’s records before drawing conclusions about which authorities exist.</p>
+  <p class="sources"><a href="../guide.html#check-A-AdcsCa">Review certificate authority health and trust ↗</a></p>
+ </section>
+ <section id="example"><div class="label">v1.6.1 sample comparison</div><h2>An empty section needs context</h2><p>Neither sample lists a certificate or key credential finding. The reports alone do not establish which templates were visible or whether any authority was in scope. Check the inventory before treating the review as complete.</p>
  <div class="evidence"><a href="../sample/original.html#findings"><span>Original audit ↗</span><b>0</b> flagged checks</a><a href="../sample/rescan.html#findings"><span>Rescan ↗</span><b>0</b> flagged checks</a></div><p class="note">No matching finding in either sample. Coverage still needs confirmation.</p>
  <div class="decision"><div class="label">What to confirm</div><p>Ask the certificate administrator for the published template inventory and its intended enrollment groups. Record any visibility gaps with the review.</p></div>
  </section>
- <section id="checks"><div class="label">Audit checklist &nbsp; / &nbsp; 05</div><h2>4 related checks</h2><ul class="checklist"><li><a href="../guide.html#check-A-AdcsEsc"><span>AD CS enrollment, permissions and mapping risks</span><span aria-hidden="true">↗</span></a></li>
+ <section id="checks"><div class="label">Audit checklist &nbsp; / &nbsp; 05</div><h2>5 related checks</h2><ul class="checklist"><li><a href="../guide.html#check-A-AdcsCa"><span>Certificate authority health and trust</span><span aria-hidden="true">↗</span></a></li>
+<li><a href="../guide.html#check-A-AdcsEsc"><span>AD CS enrollment, permissions and mapping risks</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-A-WeakCertKeySize"><span>Certificate template with a minimum below 2048 bits</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-KeyCredentialOnAdmin"><span>Key credential on an account with adminCount=1</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-ShadowCred"><span>Permission to add a key credential in Tier-0</span><span aria-hidden="true">↗</span></a></li>
 </ul></section>
- <section id="sources"><h2>Sources</h2><div class="sources"><a href="https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/certificate-template-concepts">Microsoft Learn · Certificate template concepts ↗</a><a href="../guide.html#cat-5">ADhammer · AD CS templates checklist ↗</a><a href="../sample/original.json">Original sample data (JSON) ↗</a><a href="../sample/rescan.json">Rescan sample data (JSON) ↗</a></div></section>
+ <section id="sources"><h2>Sources</h2><div class="sources"><a href="https://github.com/icedracon/adhammer/blob/c431da9508dbaa5ccef86b28d3d882547a9c3c27/CHANGELOG.md">ADhammer · v1.7.1 release notes ↗</a><a href="https://learn.microsoft.com/en-us/windows-server/identity/ad-cs/certificate-template-concepts">Microsoft Learn · Certificate template concepts ↗</a><a href="../guide.html#cat-5">ADhammer · AD CS templates checklist ↗</a><a href="../sample/original.json">Original sample data (JSON) ↗</a><a href="../sample/rescan.json">Rescan sample data (JSON) ↗</a></div></section>
  </article>
 </div>
 <section class="related wrap" aria-labelledby="continue"><div class="section-head"><h2 id="continue">Keep <em>reading</em></h2><a href="./">All guides ↗</a></div><div class="entries"><a class="entry" href="privileged-groups.html">
  <span class="etch" style="--x:0%;--y:0%" aria-hidden="true"></span>
- <span class="summary"><small>01 &nbsp; / &nbsp; 10 checks</small><strong>Privileged groups</strong><span>Who still has a route to Domain Admins?</span></span>
+ <span class="summary"><small>01 &nbsp; / &nbsp; 11 checks</small><strong>Privileged groups</strong><span>Who still has a route to Domain Admins?</span></span>
  <span class="arrow" aria-hidden="true">↗</span>
 </a><a class="entry" href="machine-account-quota.html">
  <span class="etch" style="--x:100%;--y:45.6%" aria-hidden="true"></span>
- <span class="summary"><small>06 &nbsp; / &nbsp; 5 checks</small><strong>Domain joins and quotas</strong><span>Who can join a computer to the domain?</span></span>
+ <span class="summary"><small>06 &nbsp; / &nbsp; 4 checks</small><strong>Domain joins and quotas</strong><span>Who can join a computer to the domain?</span></span>
  <span class="arrow" aria-hidden="true">↗</span>
 </a></div></section>
 </main>

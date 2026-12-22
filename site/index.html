@@ -40,6 +40,8 @@
       "url": "https://adhammer.dev/",
       "image": "https://adhammer.dev/assets/adhammer.png",
       "applicationCategory": "SecurityApplication",
+      "softwareVersion": "1.7.1",
+      "releaseNotes": "https://github.com/icedracon/adhammer/blob/c431da9508dbaa5ccef86b28d3d882547a9c3c27/CHANGELOG.md",
       "description": "Open-source, read-only Active Directory auditing for on-premises domains. Trace paths to Domain Admins and compare the results of two audits.",
       "license": "https://opensource.org/license/mit",
       "sameAs": [
@@ -52,7 +54,7 @@
         "priceCurrency": "USD"
       },
       "featureList": [
-        "60 read-only security checks",
+        "61 default audit rules",
         "Access path analysis",
         "HTML and JSON audit reports",
         "Comparison of an audit and a rescan"
@@ -73,6 +75,7 @@
       },
       "relatedLink": [
         "https://adhammer.dev/guide.html",
+        "https://adhammer.dev/knowledge/",
         "https://adhammer.dev/sample/original.html",
         "https://adhammer.dev/sample/rescan.html"
       ]
@@ -150,7 +153,7 @@
  <header><a href="#hero" class="brand"><img class="dragon-mark" src="assets/adhammer.png" width="54" height="54" alt="">ADhammer</a>
  <nav aria-label="Explore"><a href="#fix">Paths</a><a href="#methods">Techniques</a><a href="#checks">Checks</a><a href="#run" class="audit">Run audit <span>↗</span></a></nav></header>
  <div class="intro">
-   <div class="audit-kicker" id="audit-type"><i></i> Active Directory audit</div>
+   <div class="audit-kicker" id="audit-type"><i></i> Active Directory audit <a href="guide.html#release-171" aria-label="What changed in ADhammer v1.7.1">v1.7.1 ↗</a></div>
    <h1 id="question" aria-describedby="audit-type"><span class="mask"><span>Who holds</span></span> <span class="mask"><span>the keys?</span></span></h1>
    <p>See who can reach Domain Admins.</p>
    <div class="launch"><a class="cta" id="follow" href="#fix">Explore paths <span>↓</span></a><a id="heroReport" href="sample/original.html">Open report <span>↗</span></a></div>
@@ -205,9 +208,9 @@
 </section>
 <section class="sheet" id="checks" aria-labelledby="checks-title">
  <div class="wrap">
-  <div class="eyebrow">Check matrix <i></i> Sample rescan</div>
-  <div class="heading"><h2 id="checks-title">60 checks. <em>12 flagged.</em></h2><a class="line-link" href="guide.html#checks">Search all checks <span>↗</span></a></div>
-  <p class="dek">Select a square to see what ADhammer checked. <a class="line-link" href="knowledge/">Browse the guides ↗</a></p>
+  <div class="eyebrow">Check matrix <i></i> v1.6.1 sample</div>
+  <div class="heading"><h2 id="checks-title">60 entries. <em>12 flagged.</em></h2><a class="line-link" href="guide.html#checks">Explore 61 rules <span>↗</span></a></div>
+  <p class="dek">Select a square to inspect this sample. <a class="line-link" href="knowledge/">Browse the guides ↗</a></p>
   <div id="filter-line" hidden><span></span><button type="button">Show all ×</button></div>
   <div class="board">
    <div>
@@ -227,7 +230,7 @@
  <div class="wrap book" id="report">
    <div class="etch-box"><i aria-hidden="true" class="etch etch-8" style="--x:100%;--y:93%"></i></div>
    <div>
-    <div class="eyebrow">ADhammer <i></i> Open source</div>
+    <div class="eyebrow">ADhammer v1.7.1 <i></i> Open source</div>
     <h2 id="run-title">Check <em>your domain.</em></h2>
     <p class="dek">Run a read-only Active Directory audit with ADhammer. Compare access paths before and after a fix.</p>
     <div class="launch"><a class="cta" href="guide.html#run">Run an audit <span>↗</span></a><a href="sample/rescan.html" aria-label="Sample report after the Active Directory rescan">Sample report <span>↗</span></a></div>

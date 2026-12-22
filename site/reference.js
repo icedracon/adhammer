@@ -166,7 +166,8 @@ export function reference(still){
   }
   function navigate(){
     const target=document.getElementById(location.hash.slice(1))
-    if(target?.matches('.check'))target.open=true
+    const rule=target?.closest('.check')
+    if(rule)rule.open=true
     settle(target?.closest('.sheet'))
     skip=performance.now()+180
   }

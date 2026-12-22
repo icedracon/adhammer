@@ -14,26 +14,32 @@
   &nbsp;·&nbsp;
   <a href="#quick-start"><strong>QUICK START</strong></a>
   &nbsp;·&nbsp;
-  <a href="#cli-methods-78"><strong>CLI METHODS</strong></a>
+  <a href="https://adhammer.dev/knowledge/"><strong>AUDIT GUIDES</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#cli-methods"><strong>CLI METHODS</strong></a>
   &nbsp;·&nbsp;
   <a href="#10-starting-workflows"><strong>10 STARTING WORKFLOWS</strong></a>
   &nbsp;·&nbsp;
-  <a href="docs/VALIDATION.md"><strong>VALIDATION LEDGER</strong></a>
+  <a href="https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md"><strong>VALIDATION LEDGER</strong></a>
   &nbsp;·&nbsp;
-  <a href="CHANGELOG.md"><strong>RELEASE NOTES</strong></a>
+  <a href="https://github.com/icedracon/adhammer/blob/main/CHANGELOG.md"><strong>RELEASE NOTES</strong></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/icedracon/adhammer/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/icedracon/adhammer/ci.yml?branch=main&style=flat-square&label=CI&color=2EA8FF&labelColor=03060C" alt="CI" /></a>
   <a href="https://github.com/icedracon/adhammer/releases"><img src="https://img.shields.io/github/v/release/icedracon/adhammer?sort=semver&style=flat-square&color=A78BFA&labelColor=03060C" alt="Latest release" /></a>
   <a href="https://crates.io/crates/adhammer"><img src="https://img.shields.io/crates/v/adhammer.svg?style=flat-square&color=55D6BE&labelColor=03060C" alt="crates.io" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F7C948?style=flat-square&labelColor=03060C" alt="MIT License" /></a>
+  <a href="https://github.com/icedracon/adhammer/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-F7C948?style=flat-square&labelColor=03060C" alt="MIT License" /></a>
 </p>
 
-<br />
+<p align="center">
+  <strong>Source v1.7.1</strong> &nbsp;·&nbsp; <a href="https://adhammer.dev/guide.html#release-171">AD CS inventory fix</a>
+  &nbsp;·&nbsp; <a href="https://adhammer.dev/guide.html#checks">61 audit rules</a>
+  &nbsp;·&nbsp; <a href="https://adhammer.dev/sample/rescan.html">Sample report</a>
+</p>
 
 <p align="center">
-  <a href="#quick-start"><img src="demos/site/assets/scan.gif" alt="adhammer scan — LDAP collect, control-path graph, scored findings, next-command footers" width="820" /></a>
+  <a href="#quick-start"><img src="https://raw.githubusercontent.com/icedracon/adhammer/main/demos/site/assets/scan.gif" alt="ADhammer sample audit results and access paths" width="820" /></a>
 </p>
 
 <br />
@@ -58,7 +64,7 @@ what was **observed**, what was **validated with proof**, and what is
 | **Validated** | A supported path produced recorded proof. |
 | **Validation owed** | Code or a possible path exists, but proof is not on file. |
 
-The [validation ledger](docs/VALIDATION.md) is authoritative for support and
+The [validation ledger](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md) is authoritative for support and
 readiness claims.
 
 <br />
@@ -70,8 +76,10 @@ cargo install --locked adhammer
 adhammer --help
 ```
 
-One binary. No Python runtime. No sidecar service. Prebuilt release binaries
-are available for Linux, macOS, and Windows.
+Cargo installs the latest compatible version on [crates.io](https://crates.io/crates/adhammer).
+For prebuilt binaries, check the version and platform on the
+[GitHub release](https://github.com/icedracon/adhammer/releases/latest).
+Use `adhammer --version` to confirm which build produced a report.
 
 <details>
 <summary><strong>Start an authorized assessment</strong></summary>
@@ -88,21 +96,46 @@ adhammer scan --help
 adhammer doctor --domain corp.local --dc dc.corp.local
 ```
 
-Read the [security policy](SECURITY.md), [validation ledger](docs/VALIDATION.md), and
-[release notes](CHANGELOG.md) before an engagement.
+Read the [security policy](https://github.com/icedracon/adhammer/blob/main/SECURITY.md), [validation ledger](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md), and
+[release notes](https://github.com/icedracon/adhammer/blob/main/CHANGELOG.md) before an engagement.
 
 </details>
 
 <br />
 
-## What's new in v1.7.0
+## What's new in v1.7.1
 
-- **AD CS ESC17** — enrollee-supplies-subject templates with a Server-Authentication
-  EKU. Detected passively over LDAP; `attack esc17` enrolls a dNSName-SAN server-auth
-  certificate via MS-ICPR for TLS-service impersonation (e.g. WSUS).
-- **AD CS ESC12** — a YubiHSM-backed CA key is flagged by `enum esc` over MS-RRP;
-  `attack forge` mints and CA-signs a certificate for any principal from a recovered
-  CA cert+key.
+**A certificate authority count of zero deserves a second look.** Earlier builds
+could miss a supplied password during Active Directory Certificate Services
+(AD CS) inventory. An anonymous directory connection could then return no
+enterprise certificate authorities (CAs) even when the forest had them.
+
+- **Inventory accuracy.** The AD CS inventory now resolves the supplied password
+  before connecting. The directory collector warns when a username is present
+  and the resolved password is empty.
+- **Review earlier reports.** If the count conflicts with the certificate
+  administrator’s inventory, confirm the account used for the read and compare
+  the result again on v1.7.1. A warning alone does not establish coverage.
+- **Test data.** Two test fixtures now use synthetic identifiers.
+
+[How to interpret an empty inventory](https://adhammer.dev/knowledge/ad-cs-certificate-templates.html#inventory)
+· [Changelog](https://github.com/icedracon/adhammer/blob/main/CHANGELOG.md) · [Validation ledger](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md)
+
+## Audit coverage added in v1.7.0
+
+The [default audit registry](https://github.com/icedracon/adhammer/blob/main/crates/checks/src/lib.rs) contains **61 rules**.
+One rule can produce several finding IDs. The [eight field guides](https://adhammer.dev/knowledge/)
+link the rules to worked examples from v1.6.1. Those reports predate the three
+registry additions below.
+
+| Review area | What to confirm with the owner |
+|:--|:--|
+| [Certificate authorities](https://adhammer.dev/guide.html#check-A-AdcsCa) | Certificate renewal dates, signatures and the approved trust inventory. |
+| [On-premises Exchange](https://adhammer.dev/guide.html#check-P-Exchange) | Ownership of privileged groups and directory permissions. |
+| [Configuration Manager](https://adhammer.dev/guide.html#check-P-Sccm) | Ownership of site servers and directory publishing rights. |
+
+These checks describe observed configuration. Live validation of the three
+rules is not yet established in the [validation ledger](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md).
 
 ## What's new in v1.6.3
 
@@ -130,13 +163,13 @@ binding** (`LdapEnforceChannelBinding=2`).
   ccache usable with `KRB5CCNAME`.
 - **Purple mode MVP** — `attack roast|dcsync|esc1 --purple` prints the
   Windows Event IDs, the ATT&CK technique and the matching rule in
-  [`detections/`](detections/) after a successful run.
+  [`detections/`](https://github.com/icedracon/adhammer/tree/main/detections/) after a successful run.
 
 v1.6.0 added Windows Server 2025 / KB5014754 support for `attack esc1`,
 pass-the-hash DCSync, `doctor --client` workstation preflight, and a
 hard-audited error classifier.
 
-Full detail: [CHANGELOG.md](CHANGELOG.md).
+Full detail: [CHANGELOG.md](https://github.com/icedracon/adhammer/blob/main/CHANGELOG.md).
 
 | Surface | What it gives you |
 |:--|:--|
@@ -161,7 +194,7 @@ Full detail: [CHANGELOG.md](CHANGELOG.md).
 |:--|:--|
 | **SIEM / case workflow** | Machine-readable JSON evidence for downstream CI, SIEM, and scoring pipelines — not a built-in vendor connector. |
 | **EDR / DLP** | External controls. Authorized assessments create observable protocol activity; ADhammer ships no evasion or endpoint-agent capability. |
-| **Sigma / YARA** | Three Sigma rules ship in [`detections/`](detections/) for the purple-mode verbs; no YARA. Broader detection content belongs in the team's approved detection-engineering workflow. |
+| **Sigma / YARA** | Three Sigma rules ship in [`detections/`](https://github.com/icedracon/adhammer/tree/main/detections/) for the purple-mode verbs; no YARA. Broader detection content belongs in the team's approved detection-engineering workflow. |
 | **Web / APK pentest** | Separate disciplines. ADhammer's web capability targets AD-facing surfaces only. |
 
 <p align="center">
@@ -199,16 +232,15 @@ Wider ecosystem: [icedracon's repositories](https://github.com/icedracon?tab=rep
 
 ## 10 starting workflows
 
-Ten selected workflows for authorized discovery and configuration review—not
-a usage ranking or a claim that these are the most popular commands. The full
-76-method catalog follows below. Examples were checked against v1.6.0 source;
-they are not new live-validation receipts.
+These examples cover authorized discovery and configuration review. They
+were checked against v1.6.0 source and provide no new live-validation evidence.
+The [CLI reference](#cli-methods) follows the examples.
 
 Replace `example.test` hosts and account names only within your approved scope.
 Use a trusted LDAPS certificate, protect `audit-password.txt`, and keep collected
 output private. These commands make network connections; read-only does not
 mean invisible or impact-free. Missing reads and empty findings are not an
-all-clear. See the [validation ledger](docs/VALIDATION.md) for support limits.
+all-clear. See the [validation ledger](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md) for support limits.
 
 <details>
 <summary><strong>Open the ten examples and their interpretation</strong></summary>
@@ -309,16 +341,18 @@ or stale objects can affect the result; validate the inventory with its owners.
 
 </details>
 
-## CLI methods (78)
+<a id="cli-methods-78"></a>
 
-The 76-method catalog is retained below. Its lab values are examples,
-not approved targets; `.local` names can resolve in real environments. Do not
-paste these commands unchanged. Review scope, impact, and the validation ledger
-first; `--insecure` disables certificate verification and is not a production
-default. Full help on any verb:
+## CLI methods
+
+These examples do not grant permission to assess a target. Names ending in
+`.local` can resolve in real environments. Do not paste these commands unchanged.
+Review scope, impact, and the validation ledger first. The `--insecure` flag
+disables certificate verification. Keep verification enabled in production.
+Full help on any verb:
 `adhammer <group> <verb> --help`.
 
-### Top-level (7) + setup (1)
+### Top-level and setup
 
 | Verb | What it does | Example |
 |:--|:--|:--|
@@ -331,7 +365,7 @@ default. Full help on any verb:
 | `man` | Render man page (roff) to stdout | `adhammer man \| sudo tee /usr/share/man/man1/adhammer.1` |
 | `setup krb5` | Write a working krb5.conf | `adhammer setup krb5 --realm CORP.LOCAL --dc dc.corp.local --out ~/.krb5.conf` |
 
-### enum (22) — read-only enumeration
+### enum — read-only enumeration
 
 | Verb | What it does | Example |
 |:--|:--|:--|
@@ -358,7 +392,7 @@ default. Full help on any verb:
 | `enum ldap-users` | Anonymous LDAP user listing | `adhammer enum ldap-users --url ldap://dc.corp.local --anon` |
 | `enum anon-services` | rsync / FTP / TFTP anonymous probes | `adhammer enum anon-services --host 192.0.2.10` |
 
-### attack (38) — active, grouped by intent
+### attack — active, grouped by intent
 
 <details open>
 <summary><strong>Kerberos & credentials (10)</strong> — roast, spray, TGT, DCSync, dumps, hash unmasks</summary>
@@ -460,7 +494,7 @@ default. Full help on any verb:
 
 </details>
 
-### kerb (4) · creds (2) · check (2) · ldap (1) · lsa (1)
+### kerb · creds · check · ldap · lsa
 
 | Verb | What it does | Example |
 |:--|:--|:--|
@@ -504,10 +538,10 @@ shell-history leakage. Same convention applies to `--nt-hash`,
 
 | Need | Go here |
 |:--|:--|
-| Release-specific change log | [CHANGELOG.md](CHANGELOG.md) |
-| Support and validation state | [docs/VALIDATION.md](docs/VALIDATION.md) |
-| Security policy and reporting | [SECURITY.md](SECURITY.md) |
-| Contributing guidance | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Release-specific change log | [CHANGELOG.md](https://github.com/icedracon/adhammer/blob/main/CHANGELOG.md) |
+| Support and validation state | [docs/VALIDATION.md](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md) |
+| Security policy and reporting | [SECURITY.md](https://github.com/icedracon/adhammer/blob/main/SECURITY.md) |
+| Contributing guidance | [CONTRIBUTING.md](https://github.com/icedracon/adhammer/blob/main/CONTRIBUTING.md) |
 
 <br />
 

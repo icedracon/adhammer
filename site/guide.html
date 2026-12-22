@@ -7,20 +7,20 @@
   <link rel="modulepreload" href="scene.js">
   <meta name="theme-color" content="#070707">
   <meta name="referrer" content="no-referrer">
-  <title>60-Point Active Directory Audit Checklist | ADhammer</title>
-  <meta name="description" content="Review 60 read-only checks for on-premises Active Directory, from privileged groups to trusts. See what each finding means and how to verify a fix.">
+  <title>61-Point Active Directory Audit Checklist | ADhammer</title>
+  <meta name="description" content="Review 61 default audit rules in ADhammer v1.7.1 for on-premises Active Directory. Understand the findings and see how to verify a fix.">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="60-Point Active Directory Audit Checklist | ADhammer">
-  <meta name="twitter:description" content="Review 60 read-only checks for on-premises Active Directory, from privileged groups to trusts. See what each finding means and how to verify a fix.">
+  <meta name="twitter:title" content="61-Point Active Directory Audit Checklist | ADhammer">
+  <meta name="twitter:description" content="Review 61 default audit rules in ADhammer v1.7.1 for on-premises Active Directory. Understand the findings and see how to verify a fix.">
   <meta name="twitter:image" content="https://adhammer.dev/assets/rest.webp">
   <meta name="twitter:image:alt" content="A white smoke dragon against a black background">
   <link rel="canonical" href="https://adhammer.dev/guide.html">
   <meta property="og:url" content="https://adhammer.dev/guide.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="ADhammer">
-  <meta property="og:title" content="60-Point Active Directory Audit Checklist | ADhammer">
-  <meta property="og:description" content="Review 60 read-only checks for on-premises Active Directory, from privileged groups to trusts. See what each finding means and how to verify a fix.">
+  <meta property="og:title" content="61-Point Active Directory Audit Checklist | ADhammer">
+  <meta property="og:description" content="Review 61 default audit rules in ADhammer v1.7.1 for on-premises Active Directory. Understand the findings and see how to verify a fix.">
   <meta property="og:image" content="https://adhammer.dev/assets/rest.webp">
   <meta property="og:image:alt" content="A white smoke dragon against a black background">
   <script type="application/ld+json">
@@ -31,8 +31,8 @@
       "@type": "WebPage",
       "@id": "https://adhammer.dev/guide.html#page",
       "url": "https://adhammer.dev/guide.html",
-      "name": "60-Point Active Directory Audit Checklist | ADhammer",
-      "description": "Review 60 read-only checks for on-premises Active Directory, from privileged groups to trusts. See what each finding means and how to verify a fix.",
+      "name": "61-Point Active Directory Audit Checklist | ADhammer",
+      "description": "Review 61 default audit rules in ADhammer v1.7.1 for on-premises Active Directory. Understand the findings and see how to verify a fix.",
       "inLanguage": "en",
       "isPartOf": {
         "@id": "https://adhammer.dev/#website",
@@ -674,6 +674,11 @@ mark::before { content:""; position:absolute; inset:0 -.08em; z-index:-1; backgr
 #checks { padding-block:clamp(52px,5.4vw,96px) }
 #checks h2 { font-size:clamp(35px,3.75vw,72px); text-wrap:initial }
 #checks .lead { font-size:1.07em }
+#release-171 { margin-top:2.3em; border-left:2px solid var(--warm); padding-left:clamp(16px,2vw,32px); max-width:50em; scroll-margin-top:12vh }
+#release-171 h3 { margin:.65em 0 .45em; font-size:clamp(1.38em,2.2vw,2em); line-height:1.16; letter-spacing:-.04em }
+#release-171 p { max-width:64ch; margin-top:.8em; line-height:1.55 }
+#release-171 .patch-links { display:flex; flex-wrap:wrap; gap:.4em 1.35em }
+#release-171 a { color:var(--warm); text-decoration:underline; text-underline-offset:.22em }
 #checks nav { margin-top:1.35em; position:relative }
 #checks nav a {
   display:grid; align-items:center; grid-template-columns:2.45em auto 2em; gap:.4em;
@@ -2691,7 +2696,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
     <div class="intro">
       <div class="audit-kicker" id="audit-type">Active Directory <i></i> Read-only audit</div>
       <h1 id="question" aria-describedby="audit-type"><span class="mask"><span>Who can reach</span></span> <span class="mask"><span>Domain Admins?</span></span></h1>
-      <p>Trace hidden access paths and verify fixes with <a href="#checks">60 security checks</a>.</p>
+      <p>Trace hidden access paths and verify fixes with <a href="#checks">61 audit rules</a>.</p>
       <div class="launch">
         <button id="follow">Trace original path <span aria-hidden="true">→</span></button>
         <a href="sample/original.html" id="heroReport">Open report <span aria-hidden="true">↗</span></a>
@@ -2810,7 +2815,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
   <div class="actions" id="scan-actions"><a class="primary" href="sample/rescan.html">Open rescan report</a><a class="secondary" href="sample/original.html">Open original scan report</a></div>
 </section>
 <section id="findings" class="sheet " aria-labelledby="findings-title" >
-  <p class="eyebrow">Sample rescan · 6 of 12 findings · 18 Dec 2026</p>
+  <p class="eyebrow">v1.6.1 sample · 6 of 12 findings · 18 Dec 2026</p>
   <h2 id="findings-title">Two critical findings<br class="wide"> remain after the rescan.</h2>
   <p class="lead">The rescan still flags a privileged service account and a direct route into Domain Admins. Review the evidence and the recommended fix for each.</p>
   <div class="remaining"><details open><summary><code>P-KerberoastAdmin</code> <b>SPN on an enabled account with adminCount=1</b> <span>Critical</span></summary>
@@ -2830,15 +2835,21 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 </section>
 <section id="checks" class="sheet lit-page" aria-labelledby="checks-title" >
   <div class="split"><div><h2 id="checks-title">What does ADhammer check?</h2>
-  <p class="lead"><span class="stat">60</span> read-only checks for on-premises Active Directory.</p></div></div>
-  <nav aria-label="Active Directory audit checklist categories"><a href="#cat-1"><span>01</span>Privileged access and groups<code>10</code></a>
+  <p class="lead"><span class="stat">61</span> default audit rules in ADhammer v1.7.1. One rule can report several findings.</p></div></div>
+  <nav aria-label="Active Directory audit checklist categories"><a href="#cat-1"><span>01</span>Privileged access and groups<code>11</code></a>
 <a href="#cat-2"><span>02</span>Passwords and accounts<code>11</code></a>
 <a href="#cat-3"><span>03</span>Kerberos and service accounts<code>7</code></a>
 <a href="#cat-4"><span>04</span>Delegation<code>8</code></a>
-<a href="#cat-5"><span>05</span>Certificates and key credentials<code>4</code></a>
-<a href="#cat-6"><span>06</span>Domain configuration and LDAP<code>5</code></a>
+<a href="#cat-5"><span>05</span>Certificates and key credentials<code>5</code></a>
+<a href="#cat-6"><span>06</span>Domain configuration and LDAP<code>4</code></a>
 <a href="#cat-7"><span>07</span>Account lifecycle and hygiene<code>10</code></a>
 <a href="#cat-8"><span>08</span>Domain and forest trusts<code>5</code></a></nav>
+  <aside id="release-171" aria-labelledby="patch-title">
+    <div class="eyebrow">ADhammer source v1.7.1 · 22 December 2026</div>
+    <h3 id="patch-title">Why did the certificate inventory show zero?</h3>
+    <p>Earlier builds could connect anonymously even when a password had been supplied. That could hide enterprise certificate authorities from the inventory. Version 1.7.1 resolves the password before connecting and warns if a username has no resolved password.</p>
+    <p class="patch-links"><a href="knowledge/ad-cs-certificate-templates.html#inventory">Review an empty inventory ↗</a><a href="https://github.com/icedracon/adhammer/blob/c431da9508dbaa5ccef86b28d3d882547a9c3c27/CHANGELOG.md">Release notes ↗</a></p>
+  </aside>
 </section>
 <section id="cat-1" class="sheet chapter" aria-labelledby="cat-1-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>01</span>Privileged access and groups</a>
@@ -2849,16 +2860,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
     <div class="key"><code><a href="#check-P-DcsyncPath">P-DcsyncPath</a></code> <span>Direct control path to Tier-0 detected</span><small>Original sample</small></div>
     <dl><div class="pair when"><dt>When to open it</dt><dd>When you review nested groups and delegated access.</dd></div><div class="pair found"><dt>What was found</dt><dd><code class="route">alice → [MemberOf] → Helpdesk<br>　　 → [<mark>AddMember</mark>] → IT-Ops<br>　　 → [MemberOf] → Domain Admins</code><p>Helpdesk could add members to IT-Ops. The rescan still shows IT-Ops in Domain Admins.</p></dd></div><div class="pair verify"><dt>Verify next</dt><dd>Check who can change IT-Ops membership and review its place in Domain Admins.</dd></div></dl>
   </div>
-  <div class="catalogue"><h3>Privileged access and groups <span>10 checks</span></h3><details id="check-A-AdminSdExclusion" class="check"><summary><code>A-AdminSdExclusion</code> <span>AdminSDHolder exclusions for operator groups</span></summary>
-    <dl>
-      <div class="pair"><dt>Scope</dt><dd>Directory configuration</dd></div>
-      <div class="pair"><dt>What it flags</dt><dd>Character 16 of dSHeuristics is present and differs from 0, changing the operator group exclusion mask.</dd></div>
-      <div class="pair"><dt>Why it matters</dt><dd>Excluded groups may miss permission updates for protected accounts.</dd></div>
-      <div class="pair"><dt>How to fix</dt><dd>Review excluded groups with their owners and restore the intended mask.</dd></div>
-      <div class="pair"><dt>How to verify</dt><dd>Rescan and compare the mask with the approved exceptions.</dd></div>
-      <div class="pair "><dt>MITRE ATT&amp;CK</dt><dd><code class="mitre">T1078.002</code></dd></div><div class="pair "><dt>Phase</dt><dd><code class="phase">persistence</code></dd></div></dl>
-    <a class="permalink" href="#check-A-AdminSdExclusion">Link to A-AdminSdExclusion ↗</a></details>
-<details id="check-P-BroadInTier0" class="check"><summary><code>P-BroadInTier0</code> <span>Broad group membership in Tier-0</span></summary>
+  <div class="catalogue"><h3>Privileged access and groups <span>11 checks</span></h3><details id="check-P-BroadInTier0" class="check"><summary><code>P-BroadInTier0</code> <span>Broad group membership in Tier-0</span></summary>
     <dl>
       <div class="pair"><dt>Scope</dt><dd>Group membership</dd></div>
       <div class="pair"><dt>What it flags</dt><dd>A Tier-0 group directly includes a broad identity such as Everyone or Domain Users.</dd></div>
@@ -2886,6 +2888,15 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
       <div class="pair "><dt>Rescan</dt><dd><code>ControlGraph path IT-Ops → Domain Admins (cost 0)<br>IT-Ops =[MemberOf]=&gt; Domain Admins</code></dd></div>
     <div class="pair "><dt>MITRE ATT&amp;CK</dt><dd><code class="mitre">T1003.006</code></dd></div><div class="pair "><dt>Phase</dt><dd><code class="phase">domain-dominance</code></dd></div></dl>
     <a class="permalink" href="#check-P-DcsyncPath">Link to P-DcsyncPath ↗</a></details>
+<details id="check-P-Exchange" class="check"><summary><code>P-Exchange</code> <span>On-premises Exchange permissions</span></summary>
+    <dl>
+      <div class="pair"><dt>Scope</dt><dd>Exchange groups and directory permissions</dd></div>
+      <div class="pair"><dt>What it flags</dt><dd>Populated administrative groups or rights held by Exchange identities at the domain level.</dd></div>
+      <div class="pair"><dt>Why it matters</dt><dd>Group membership can outlast a person’s role or a retired installation.</dd></div>
+      <div class="pair"><dt>How to fix</dt><dd>Compare the roster and permissions with the mail service owner’s approved list.</dd></div>
+      <div class="pair"><dt>How to verify</dt><dd>Record the owner and purpose of each remaining assignment. Confirm mail service health after any approved change.</dd></div>
+      <div class="pair"><dt>Evidence</dt><dd>Configuration review. Live validation of this rule is not yet established in the <a href="https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md">validation ledger</a>.</dd></div></dl>
+    <a class="permalink" href="#check-P-Exchange">Link to P-Exchange ↗</a></details>
 <details id="check-P-ForeignInPriv" class="check"><summary><code>P-ForeignInPriv</code> <span>Foreign security principal in a privileged group</span></summary>
     <dl>
       <div class="pair"><dt>Scope</dt><dd>Group · foreign principal</dd></div>
@@ -2922,6 +2933,15 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
       <div class="pair"><dt>How to verify</dt><dd>Match the primary group ID to the approved group and check access again.</dd></div>
       <div class="pair "><dt>MITRE ATT&amp;CK</dt><dd><code class="mitre">T1078.002, T1055</code></dd></div><div class="pair "><dt>Phase</dt><dd><code class="phase">persistence</code></dd></div></dl>
     <a class="permalink" href="#check-P-PrimaryGroupPriv">Link to P-PrimaryGroupPriv ↗</a></details>
+<details id="check-P-Sccm" class="check"><summary><code>P-Sccm</code> <span>Configuration Manager site servers and publishing rights</span></summary>
+    <dl>
+      <div class="pair"><dt>Scope</dt><dd>Configuration Manager (SCCM / MECM)</dd></div>
+      <div class="pair"><dt>What it flags</dt><dd>Published site servers and broad write permissions on the System Management container.</dd></div>
+      <div class="pair"><dt>Why it matters</dt><dd>A listed site server is an inventory item. Broad publishing rights call for a separate permissions review.</dd></div>
+      <div class="pair"><dt>How to fix</dt><dd>Identify the approved site servers and the group responsible for publishing their directory records.</dd></div>
+      <div class="pair"><dt>How to verify</dt><dd>Compare the current publishers with the approved list and confirm the site owner recognizes each server.</dd></div>
+      <div class="pair"><dt>Evidence</dt><dd>Configuration review. Live validation of this rule is not yet established in the <a href="https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md">validation ledger</a>.</dd></div></dl>
+    <a class="permalink" href="#check-P-Sccm">Link to P-Sccm ↗</a></details>
 <details id="check-P-SensitiveGroups" class="check"><summary><code>P-SensitiveGroups</code> <span>Sensitive groups with members</span></summary>
     <dl>
       <div class="pair"><dt>Scope</dt><dd>Group</dd></div>
@@ -2932,15 +2952,15 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
       <div class="pair "><dt>Rescan</dt><dd><code>LDAP CN=Backup Operators,CN=Builtin,DC=corp,DC=local:member<br>Backup Operators: 1 member(s), e.g. CN=svc-backup,OU=Service Accounts,DC=corp,DC=local</code></dd></div>
     <div class="pair "><dt>MITRE ATT&amp;CK</dt><dd><code class="mitre">T1098.007</code></dd></div><div class="pair "><dt>Phase</dt><dd><code class="phase">privilege-escalation</code></dd></div></dl>
     <a class="permalink" href="#check-P-SensitiveGroups">Link to P-SensitiveGroups ↗</a></details>
-<details id="check-P-SidHistoryPriv" class="check"><summary><code>P-SidHistoryPriv</code> <span>Privileged SID in sIDHistory</span></summary>
+<details id="check-P-SidHistory" class="check"><summary><code>P-SidHistory</code> <span>Historical security identifiers in sIDHistory</span></summary>
     <dl>
       <div class="pair"><dt>Scope</dt><dd>Directory object</dd></div>
-      <div class="pair"><dt>What it flags</dt><dd>A decoded sIDHistory value matches a privileged identifier, such as the RID for Domain Admins. Other history can appear under P-SidHistoryAny.</dd></div>
+      <div class="pair"><dt>What it flags</dt><dd><code id="check-P-SidHistoryPriv">P-SidHistoryPriv</code> marks a privileged historical identifier. Other history can appear under <code id="check-P-SidHistoryAny">P-SidHistoryAny</code>.</dd></div>
       <div class="pair"><dt>Why it matters</dt><dd>Historical identifiers can preserve access after migration.</dd></div>
       <div class="pair"><dt>How to fix</dt><dd>Retire obsolete identifiers after reviewing resource dependencies.</dd></div>
       <div class="pair"><dt>How to verify</dt><dd>Compare the remaining SIDs with migration records and test required access.</dd></div>
       <div class="pair "><dt>MITRE ATT&amp;CK</dt><dd><code class="mitre">T1134.005</code></dd></div><div class="pair "><dt>Phase</dt><dd><code class="phase">privilege-escalation</code></dd></div></dl>
-    <a class="permalink" href="#check-P-SidHistoryPriv">Link to P-SidHistoryPriv ↗</a></details></div>
+    <a class="permalink" href="#check-P-SidHistory">Link to P-SidHistory ↗</a></details></div>
 </section>
 <section id="cat-2" class="sheet chapter" aria-labelledby="cat-2-title" >
   <div class="chapter-head"><a class="chapter-no" href="#checks"><span>02</span>Passwords and accounts</a>
@@ -3224,7 +3244,16 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
     <div class="key"><code><a href="#check-A-WeakCertKeySize">A-WeakCertKeySize</a></code> <span>Cert template with weak key size (&lt; 2048)</span></div>
     <dl><div class="pair when"><dt>When to open it</dt><dd>Before renewing a certificate template.</dd></div><div class="pair found"><dt>Example</dt><dd><p class="illustration">Illustration · not in the sample domain</p><div class="diagram"><b>Certificate template</b><span>Minimum key size</span><code><mark>&lt; 2048 bits</mark></code></div></dd></div><div class="pair verify"><dt>Verify next</dt><dd>Compare the template’s minimum key size with your certificate policy.</dd></div></dl>
   </div>
-  <div class="catalogue"><h3>Certificates and key credentials <span>4 checks</span></h3><details id="check-A-AdcsEsc" class="check"><summary><code>A-AdcsEsc</code> <span>AD CS enrollment, permissions and mapping risks</span></summary>
+  <div class="catalogue"><h3>Certificates and key credentials <span>5 checks</span></h3><details id="check-A-AdcsCa" class="check"><summary><code>A-AdcsCa</code> <span>Certificate authority health and trust</span></summary>
+    <dl>
+      <div class="pair"><dt>Scope</dt><dd>Active Directory Certificate Services (AD CS)</dd></div>
+      <div class="pair"><dt>What it flags</dt><dd>Certificate expiry, weak signatures, unexpected certificates in the NTAuth store and enrollment services that need review.</dd></div>
+      <div class="pair"><dt>Why it matters</dt><dd>An expired certificate can interrupt enrollment. An unfamiliar issuer needs an owner before anyone changes trust settings.</dd></div>
+      <div class="pair"><dt>How to fix</dt><dd>Confirm the issuing authority, renewal plan and approved trust list with the certificate administrator.</dd></div>
+      <div class="pair"><dt>How to verify</dt><dd>Compare the inventory with the authority records. Follow up on missing reads and any unexpected issuer.</dd></div>
+      <div class="pair"><dt>Evidence</dt><dd>Configuration review. Live validation of this rule is not yet established in the <a href="https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md">validation ledger</a>.</dd></div></dl>
+    <a class="permalink" href="#check-A-AdcsCa">Link to A-AdcsCa ↗</a></details>
+<details id="check-A-AdcsEsc" class="check"><summary><code>A-AdcsEsc</code> <span>AD CS enrollment, permissions and mapping risks</span></summary>
     <dl>
       <div class="pair"><dt>Scope</dt><dd>Certificate services</dd></div>
       <div class="pair"><dt>What it flags</dt><dd>The audit checks enrollment rules, broad template or authority permissions and explicit certificate mappings. Each finding has its own ESC code.</dd></div>
@@ -3270,19 +3299,12 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
     <div class="key"><code><a href="#check-A-MachineAccountQuota">A-MachineAccountQuota</a></code> <span>ms-DS-MachineAccountQuota != 0 (any user can join computers)</span><small>Sample rescan</small></div>
     <dl><div class="pair when"><dt>When to open it</dt><dd>When reviewing the computer provisioning process.</dd></div><div class="pair found"><dt>What was found</dt><dd><div class="quota"><code>ms-DS-MachineAccountQuota</code><strong><mark>10</mark></strong></div><p>The domain root sets a nonzero quota for authenticated users.</p></dd></div><div class="pair verify"><dt>Verify next</dt><dd>Check who should be able to join computers and whether this quota matches that policy.</dd></div></dl>
   </div>
-  <div class="catalogue"><h3>Domain configuration and LDAP <span>5 checks</span></h3><details id="check-A-AnonLdap" class="check"><summary><code>A-AnonLdap</code> <span>Anonymous LDAP operations in directory settings</span></summary>
-    <dl>
-      <div class="pair"><dt>Scope</dt><dd>Directory configuration</dd></div>
-      <div class="pair"><dt>What it flags</dt><dd>Character 7 of dSHeuristics is 2. Actual anonymous LDAP access also depends on directory permissions.</dd></div>
-      <div class="pair"><dt>Why it matters</dt><dd>Directory information may be readable without an identified user.</dd></div>
-      <div class="pair"><dt>How to fix</dt><dd>Review application dependencies and restrict anonymous search where unnecessary.</dd></div>
-      <div class="pair"><dt>How to verify</dt><dd>Rescan and confirm required applications can still use authenticated searches.</dd></div>
-      <div class="pair "><dt>MITRE ATT&amp;CK</dt><dd><code class="mitre">T1087.002</code></dd></div><div class="pair "><dt>Phase</dt><dd><code class="phase">enumeration</code></dd></div></dl>
-    <a class="permalink" href="#check-A-AnonLdap">Link to A-AnonLdap ↗</a></details>
-<details id="check-A-DsHeuristics" class="check"><summary><code>A-DsHeuristics</code> <span>Anonymous access and operator protection settings</span></summary>
+  <div class="catalogue"><h3>Domain configuration and LDAP <span>4 checks</span></h3><details id="check-A-DsHeuristics" class="check"><summary><code>A-DsHeuristics</code> <span>Anonymous access and operator protection settings</span></summary>
     <dl>
       <div class="pair"><dt>Scope</dt><dd>Forest · directory configuration</dd></div>
-      <div class="pair"><dt>What it flags</dt><dd>This check reports A-AnonLdap for character 7 set to 2 and A-AdminSdExclusion for a nonzero character 16.</dd></div>
+      <div class="pair"><dt>What it flags</dt><dd>Two findings share this rule.</dd></div>
+      <div class="pair"><dt><code id="check-A-AnonLdap">A-AnonLdap</code></dt><dd>Character 7 of dSHeuristics is 2. Anonymous directory reads still depend on permissions. Review applications that rely on this setting.</dd></div>
+      <div class="pair"><dt><code id="check-A-AdminSdExclusion">A-AdminSdExclusion</code></dt><dd>Character 16 has a nonzero operator group exclusion mask. Confirm which groups should receive protected permission updates.</dd></div>
       <div class="pair"><dt>Why it matters</dt><dd>These settings can widen anonymous access or reduce protection for operator groups.</dd></div>
       <div class="pair"><dt>How to fix</dt><dd>Review dependencies before changing either position. Preserve the other characters.</dd></div>
       <div class="pair"><dt>How to verify</dt><dd>Check the collected value and look for both finding codes on rescan.</dd></div>
@@ -3511,6 +3533,7 @@ html.has-life #ambient[data-book]{pointer-events:none;opacity:0}
 <section id="run" class="sheet " aria-labelledby="run-title" >
   <h2 id="run-title">Run a read-only Active Directory audit.</h2>
   <p class="lead">The audit is read-only. Use Cargo and a domain controller with LDAPS. Replace the example domain, host and user with your own. Keep the password in a private <code>audit-password.txt</code> file in the working directory.</p>
+  <p>The checklist follows the v1.7.1 source. Packages and binaries can ship separately. Check the version on <a href="https://crates.io/crates/adhammer">crates.io</a> or <a href="https://github.com/icedracon/adhammer/releases/latest">GitHub Releases</a>. Compare it with <code>adhammer --version</code> before interpreting your results.</p>
   <h3>1 · Install</h3><div class="terminal">
     <code>cargo install <span class="flag">--locked</span> adhammer</code><button class="copy" aria-label="Copy install command"></button><span role="status"></span></div>
 

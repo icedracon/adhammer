@@ -1,9 +1,10 @@
 # ADhammer
 
-> Explore hidden access paths in Active Directory. Compare sample audits, explore attack techniques and browse 60 read-only checks.
+> Explore hidden access paths in Active Directory. Review 61 default audit rules in ADhammer v1.7.1 and compare two sample reports from v1.6.1.
 
 - [ADhammer](https://adhammer.dev/)
 - [Active Directory audit guides](https://adhammer.dev/knowledge/)
+- [AD CS inventory fix in v1.7.1](https://adhammer.dev/guide.html#release-171)
 - [Audit guide](https://adhammer.dev/guide.html)
 - [Sample audit report](https://adhammer.dev/sample/original.html)
 - [Sample rescan report](https://adhammer.dev/sample/rescan.html)

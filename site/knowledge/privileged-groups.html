@@ -109,7 +109,7 @@
  <div class="label"><span class="star" aria-hidden="true">✦</span><a href="./">Knowledge</a> <i></i> Guide 01 / 08</div>
  <h1>Privileged <em>groups</em></h1>
  <p>Who still has a route to Domain Admins?</p>
- <div class="actions"><a class="cta" href="#review">Read guide <span>↓</span></a><a href="#checks">View 10 checks <span>↓</span></a></div>
+ <div class="actions"><a class="cta" href="#review">Read guide <span>↓</span></a><a href="#checks">View 11 checks <span>↓</span></a></div>
 </div></div>
 <div class="reading wrap" id="review">
  <aside><nav aria-label="On this page"><span class="label">In this guide</span><a href="#review">The review</a><a href="#example">Sample comparison</a><a href="#checks">Related checks</a><a href="#sources">Sources</a></nav></aside>
@@ -118,22 +118,25 @@
  <p class="intro">Start with the group that grants the privilege. Trace its members separately from the people who can change that list. Those two lists answer different questions.</p>
  <h2>Membership or control?</h2><p>A direct member of Domain Admins belongs to that group today. A member of a nested group may inherit access through it. Someone allowed to edit the nested group has a different relationship. They can change who receives that access.</p>
  <h2>Read the labels on the path</h2><p>In the sample, Alice belongs to Helpdesk. Helpdesk has permission to add members to IT-Ops. IT-Ops belongs to Domain Admins. Calling Alice a Domain Admin would erase the most important detail in the review.</p>
- <section id="example"><div class="label">Sample comparison</div><h2>Five paths become one</h2><p>The rescan drops the Helpdesk permission. IT-Ops still belongs to Domain Admins. Both group findings remain, even though four of the five paths in the report have disappeared.</p><div class="paths"><div><span>Original</span><span class="bar" style="--width:100.0%"></span><b>5 paths</b></div><div><span>Rescan</span><span class="bar" style="--width:20.0%"></span><b>1 path</b></div></div>
+ <h2>Who owns the service permissions?</h2>
+ <p>The v1.7 audit registry also covers on-premises Exchange and Configuration Manager. Compare mail service groups with the approved membership list. For Configuration Manager, separate the inventory of site servers from the list of people allowed to publish directory records. The sample below predates both checks.</p>
+ <section id="example"><div class="label">v1.6.1 sample comparison</div><h2>Five paths become one</h2><p>The rescan drops the Helpdesk permission. IT-Ops still belongs to Domain Admins. Both group findings remain, even though four of the five paths in the report have disappeared.</p><div class="paths"><div><span>Original</span><span class="bar" style="--width:100.0%"></span><b>5 paths</b></div><div><span>Rescan</span><span class="bar" style="--width:20.0%"></span><b>1 path</b></div></div>
  <div class="evidence"><a href="../sample/original.html#findings"><span>Original audit ↗</span><b>2</b> flagged checks</a><a href="../sample/rescan.html#findings"><span>Rescan ↗</span><b>2</b> flagged checks</a></div><ul class="changes"><li><a href="../guide.html#check-P-DcsyncPath">Low-cost control path to Tier-0</a><span class="open">Still flagged</span></li>
 <li><a href="../guide.html#check-P-SensitiveGroups">Sensitive groups with members</a><span class="open">Still flagged</span></li>
 </ul>
  <div class="decision"><div class="label">What to confirm</div><p>Ask the owner of IT-Ops to justify its direct membership. Record who can change that group and who will review its members next.</p></div>
  </section>
- <section id="checks"><div class="label">Audit checklist &nbsp; / &nbsp; 01</div><h2>10 related checks</h2><ul class="checklist"><li><a href="../guide.html#check-A-AdminSdExclusion"><span>AdminSDHolder exclusions for operator groups</span><span aria-hidden="true">↗</span></a></li>
-<li><a href="../guide.html#check-P-BroadInTier0"><span>Broad group membership in Tier-0</span><span aria-hidden="true">↗</span></a></li>
+ <section id="checks"><div class="label">Audit checklist &nbsp; / &nbsp; 01</div><h2>11 related checks</h2><ul class="checklist"><li><a href="../guide.html#check-P-BroadInTier0"><span>Broad group membership in Tier-0</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-ComputerInPriv"><span>Computer or machine-style name in Tier-0</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-DcsyncPath"><span>Low-cost control path to Tier-0</span><span aria-hidden="true">↗</span></a></li>
+<li><a href="../guide.html#check-P-Exchange"><span>On-premises Exchange permissions</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-ForeignInPriv"><span>Foreign security principal in a privileged group</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-GpoCreatorOwners"><span>Additional members of Group Policy Creator Owners</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-KeyAdmins"><span>Key administrator groups with members</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-PrimaryGroupPriv"><span>Privileged group set as a primary group</span><span aria-hidden="true">↗</span></a></li>
+<li><a href="../guide.html#check-P-Sccm"><span>Configuration Manager site servers and publishing rights</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-P-SensitiveGroups"><span>Sensitive groups with members</span><span aria-hidden="true">↗</span></a></li>
-<li><a href="../guide.html#check-P-SidHistoryPriv"><span>Privileged SID in sIDHistory</span><span aria-hidden="true">↗</span></a></li>
+<li><a href="../guide.html#check-P-SidHistory"><span>Historical security identifiers in sIDHistory</span><span aria-hidden="true">↗</span></a></li>
 </ul></section>
  <section id="sources"><h2>Sources</h2><div class="sources"><a href="https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/appendix-b--privileged-accounts-and-groups-in-active-directory">Microsoft Learn · Privileged accounts and groups in Active Directory ↗</a><a href="../guide.html#cat-1">ADhammer · Privileged groups checklist ↗</a><a href="../sample/original.json">Original sample data (JSON) ↗</a><a href="../sample/rescan.json">Rescan sample data (JSON) ↗</a></div></section>
  </article>

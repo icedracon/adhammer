@@ -109,7 +109,7 @@
  <div class="label"><span class="star" aria-hidden="true">✦</span><a href="./">Knowledge</a> <i></i> Guide 06 / 08</div>
  <h1>Domain joins <em>and quotas</em></h1>
  <p>Who can join a computer to the domain?</p>
- <div class="actions"><a class="cta" href="#review">Read guide <span>↓</span></a><a href="#checks">View 5 checks <span>↓</span></a></div>
+ <div class="actions"><a class="cta" href="#review">Read guide <span>↓</span></a><a href="#checks">View 4 checks <span>↓</span></a></div>
 </div></div>
 <div class="reading wrap" id="review">
  <aside><nav aria-label="On this page"><span class="label">In this guide</span><a href="#review">The review</a><a href="#example">Sample comparison</a><a href="#checks">Related checks</a><a href="#sources">Sources</a></nav></aside>
@@ -118,13 +118,12 @@
  <p class="intro">The machine account quota is a limit associated with one way of adding computers to a domain. To answer who can join devices, review the domain value and explicitly delegated permissions together.</p>
  <h2>What does the number count?</h2><p>The ms-DS-MachineAccountQuota attribute describes how many computer accounts an eligible user can create under the quota. It is neither a count of existing devices nor a count of people allowed to enroll them.</p>
  <h2>Check the destination container</h2><p>A provisioning team may have delegated rights to create computer accounts in a particular organizational unit (OU). That permission is a separate basis for creation. A quota of zero alone would leave the delegation question open.</p>
- <section id="example"><div class="label">Sample comparison</div><h2>The value stays at ten</h2><p>Both reports show a quota of 10. They do not say that ten devices have joined, or identify the teams with delegated permissions. Those questions need separate evidence.</p>
+ <section id="example"><div class="label">v1.6.1 sample comparison</div><h2>The value stays at ten</h2><p>Both reports show a quota of 10. They do not say that ten devices have joined, or identify the teams with delegated permissions. Those questions need separate evidence.</p>
  <div class="evidence"><a href="../sample/original.html#findings"><span>Original audit ↗</span><b>1</b> flagged check</a><a href="../sample/rescan.html#findings"><span>Rescan ↗</span><b>1</b> flagged check</a></div><ul class="changes"><li><a href="../guide.html#check-A-MachineAccountQuota">Positive machine account quota</a><span class="open">Still flagged</span></li>
 </ul>
  <div class="decision"><div class="label">What to confirm</div><p>Match the intended device onboarding process to its owner and destination OU. Record the domain setting and the delegated team separately.</p></div>
  </section>
- <section id="checks"><div class="label">Audit checklist &nbsp; / &nbsp; 06</div><h2>5 related checks</h2><ul class="checklist"><li><a href="../guide.html#check-A-AnonLdap"><span>Anonymous LDAP operations in directory settings</span><span aria-hidden="true">↗</span></a></li>
-<li><a href="../guide.html#check-A-DsHeuristics"><span>Anonymous access and operator protection settings</span><span aria-hidden="true">↗</span></a></li>
+ <section id="checks"><div class="label">Audit checklist &nbsp; / &nbsp; 06</div><h2>4 related checks</h2><ul class="checklist"><li><a href="../guide.html#check-A-DsHeuristics"><span>Anonymous access and operator protection settings</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-A-FunctionalLevel"><span>Domain functional level below 7</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-A-MachineAccountQuota"><span>Positive machine account quota</span><span aria-hidden="true">↗</span></a></li>
 <li><a href="../guide.html#check-A-PreWin2000"><span>Broad member of Pre-Windows 2000 Compatible Access</span><span aria-hidden="true">↗</span></a></li>

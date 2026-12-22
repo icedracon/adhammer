@@ -17,7 +17,9 @@ export function finder() {
   const checks = Array.from(document.querySelectorAll('.catalogue details.check[id]'), target => {
     const summary = target.querySelector('summary')
     const id = summary.querySelector('code').textContent.trim()
-    const name = summary.querySelector('span').textContent.trim()
+    const title = summary.querySelector('span').textContent.trim()
+    const findings = Array.from(target.querySelectorAll('code[id^="check-"]'), code => code.textContent.trim())
+    const name = findings.length ? title + ' · ' + findings.join(', ') : title
     return { target, summary, id, name, key: id.toLowerCase() }
   })
   if (!checks.length) return
