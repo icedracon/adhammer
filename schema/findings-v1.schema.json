@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://adhammer.dev/schema/findings-v1.schema.json",
+  "title": "ADhammer findings report (v1)",
+  "description": "The JSON document emitted by `adhammer scan --json` (and the `to_json` renderer). Each finding carries an evidence-confidence `status`. The status is DERIVED at serialization time, not author-declared: a finding with a recorded wire exchange is `validated`; otherwise one carrying passive snapshot evidence is `observed`; otherwise it is `validation-owed`. A future 2.0 may replace this inference with an author-declared field.",
+  "type": "object",
+  "required": ["schema_version", "domain", "findings"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1, "description": "Report JSON schema version; additive fields do not bump it." },
+    "domain": { "type": "string" },
+    "total_score": { "type": "integer", "minimum": 0 },
+    "category_scores": { "type": "object", "additionalProperties": { "type": "integer" } },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "graph_nodes": { "type": "integer", "minimum": 0 },
+    "graph_edges": { "type": "integer", "minimum": 0 }
+  },
+  "$defs": {
+    "evidence_status": {
+      "type": "string",
+      "enum": ["observed", "validated", "validation-owed"],
+      "description": "observed = seen in collected data (passive evidence present); validated = proven on the wire (the finding carries a request/response exchange); validation-owed = a surface or lead with no evidence yet. Derivation: exchange non-empty -> validated; else evidence non-empty -> observed; else validation-owed."
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["source", "value"],
+      "properties": {
+        "source": { "type": "string", "description": "Where the artifact came from, e.g. an LDAP DN or an HTTP endpoint." },
+        "value": { "type": "string", "description": "The raw artifact that a reviewer can verify by hand." }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["id", "title", "severity", "status"],
+      "properties": {
+        "id": { "type": "string", "description": "Stable rule id, e.g. A-Esc1." },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "severity": { "type": "string" },
+        "affected": { "type": "array", "items": { "type": "string" } },
+        "detail": { "type": "string" },
+        "status": { "$ref": "#/$defs/evidence_status" },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+        "impact": { "type": "string" },
+        "remediation": { "type": "string" }
+      }
+    }
+  }
+}

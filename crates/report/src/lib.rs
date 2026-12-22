@@ -267,6 +267,59 @@ pub struct CheckCoverage {
 /// so downstream consumers can pin against it; additive fields do NOT bump it.
 pub const REPORT_SCHEMA_VERSION: u32 = 1;
 
+/// Evidence-confidence status of a finding in the v1 findings JSON Schema.
+///
+/// Derived at serialization time (output-layer, not author-declared): a finding
+/// with a recorded wire exchange is [`Validated`](EvidenceStatus::Validated);
+/// otherwise one carrying passive snapshot evidence is
+/// [`Observed`](EvidenceStatus::Observed); otherwise it is
+/// [`ValidationOwed`](EvidenceStatus::ValidationOwed). Documented in
+/// `schema/findings-v1.schema.json`. A future 2.0 may replace this inference
+/// with an author-declared field on `Finding` (see `docs/BACKLOG_2.0.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EvidenceStatus {
+    /// Seen in collected data (passive evidence present), not reproduced live.
+    Observed,
+    /// Proven on the wire — the finding carries a request/response exchange.
+    Validated,
+    /// A surface or lead with no evidence yet; confirmation is owed.
+    ValidationOwed,
+}
+
+/// Derive the [`EvidenceStatus`] of a finding from the evidence it carries.
+pub fn evidence_status(f: &Finding) -> EvidenceStatus {
+    if !f.exchange.is_empty() {
+        EvidenceStatus::Validated
+    } else if !f.evidence.is_empty() {
+        EvidenceStatus::Observed
+    } else {
+        EvidenceStatus::ValidationOwed
+    }
+}
+
+#[derive(Serialize)]
+struct FindingView<'a> {
+    #[serde(flatten)]
+    finding: &'a Finding,
+    status: EvidenceStatus,
+}
+
+fn serialize_findings_with_status<S>(findings: &[Finding], ser: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    use serde::ser::SerializeSeq;
+    let mut seq = ser.serialize_seq(Some(findings.len()))?;
+    for f in findings {
+        seq.serialize_element(&FindingView {
+            finding: f,
+            status: evidence_status(f),
+        })?;
+    }
+    seq.end()
+}
+
 #[derive(Serialize)]
 pub struct Report {
     /// Schema version of this JSON document — see [`REPORT_SCHEMA_VERSION`].
@@ -274,6 +327,9 @@ pub struct Report {
     pub domain: String,
     pub total_score: u64,
     pub category_scores: BTreeMap<&'static str, u64>,
+    /// Serialized with a computed evidence `status` per finding (v1 schema):
+    /// see [`EvidenceStatus`] and `schema/findings-v1.schema.json`.
+    #[serde(serialize_with = "serialize_findings_with_status")]
     pub findings: Vec<Finding>,
     pub top_paths: Vec<AttackPath>,
     pub graph_nodes: usize,
