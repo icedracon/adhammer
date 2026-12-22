@@ -19,6 +19,11 @@ All notable changes to ADhammer are documented here. Format loosely follows
   principal from a recovered CA cert+key (the post-host-compromise step).
 - Both wired into the interactive wizard and guided mode; registry-ESC banners
   now include ESC12.
+- **On-prem Exchange privilege audit** (`P-Exchange`). Flags populated high-privilege
+  Exchange groups (Organization Management, Exchange Windows Permissions, Exchange
+  Trusted Subsystem) and "PrivExchange" — an Exchange group holding
+  WriteDACL/WriteOwner/GenericAll on the domain head (→ DCSync). Passive; findings
+  are evidence-backed (observed), no Exchange lab to live-fire against.
 - **Offline password-quality audit** (`creds pwquality`). Strictly offline over an
   admin-supplied pwdump/secretsdump file: flags blank passwords, stored LM hashes
   and password reuse, and (with a user-supplied `--hibp` NTLM list, never

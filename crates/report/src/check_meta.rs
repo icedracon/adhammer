@@ -380,6 +380,14 @@ pub fn describe(id: &str) -> CheckMeta {
             control_areas: &["ADP-12", "ADP-13"],
             kill_chain_phase: "privilege-escalation",
         },
+        "P-Exchange" => CheckMeta {
+            title: "On-prem Exchange privilege (groups + PrivExchange domain write)",
+            hypothetical_impact: "A member of a high-privilege Exchange group, or an Exchange group with WriteDACL on the domain head, can grant itself DS-Replication rights and run DCSync.",
+            remediation: "Minimise Exchange group membership, apply the Exchange split-permissions model, and remove Exchange write access to the domain head.",
+            mitre: &["T1003.006"],
+            control_areas: &["ADP-04", "ADP-15"],
+            kill_chain_phase: "domain-dominance",
+        },
         "A-AdcsCa" => CheckMeta {
             title: "CA-side AD CS hygiene (weak signature, expiry, NTAuth, ESC8 surface)",
             hypothetical_impact: "A weak or expired CA certificate, a foreign NTAuth CA, or an unprotected web-enrollment endpoint lets an attacker forge or relay authentication certificates for any forest principal.",

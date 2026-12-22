@@ -15,6 +15,7 @@ pub mod adcs_ca;
 pub mod anomalies;
 pub mod anomalies_extra;
 pub mod esc_registry;
+pub mod exchange;
 pub mod hygiene;
 pub mod privileged;
 pub mod privileged_extra;
@@ -40,6 +41,7 @@ pub fn registry_ids() -> Vec<&'static str> {
 pub fn registry() -> Vec<Box<dyn Check>> {
     vec![
         Box::new(adcs_ca::CaSideHygiene),
+        Box::new(exchange::ExchangePrivilege),
         Box::new(privileged::AsrepRoastable),
         Box::new(privileged::KerberoastableAdmin),
         Box::new(privileged::UnconstrainedDelegation),
