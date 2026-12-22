@@ -19,6 +19,11 @@ All notable changes to ADhammer are documented here. Format loosely follows
   principal from a recovered CA cert+key (the post-host-compromise step).
 - Both wired into the interactive wizard and guided mode; registry-ESC banners
   now include ESC12.
+- **`attack pre2k`** — pre-Windows-2000 computer-account default-password check. For a
+  caller-supplied list of computer names it derives the default password (lowercase
+  sAMAccountName without `$`, truncated to 14) and tries a Kerberos AS-REQ as `NAME$`;
+  a returned TGT proves the default password is still live. Reuses the existing
+  asktgt primitive.
 - **SCCM / MECM privilege audit** (`P-Sccm`). When Configuration Manager is deployed
   (the System Management container is present) it flags the site servers as Tier-0
   and, ESC5-style, flags a broad/low-privileged principal writable on the

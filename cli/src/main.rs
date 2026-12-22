@@ -377,6 +377,8 @@ enum AttackCmd {
     Constrained(attacks::rbcd::RbcdArgs),
     /// Ask-TGT: get a TGT with a password and write a reusable ccache (Kerberos `-k` workflows).
     Asktgt(attacks::asktgt::AsktgtArgs),
+    /// pre-Windows-2000 computer-account default-password check (Kerberos AS-REQ).
+    Pre2k(attacks::pre2k::Pre2kArgs),
     /// DCSync: replicate a target's secrets via DRSUAPI over a sealed RPC channel.
     Dcsync(attacks::dcsync::DcsyncArgs),
     /// Capture NetNTLMv2 from coerced/poisoned victims (SMB listener → hashcat -m 5600).
@@ -1037,6 +1039,7 @@ fn cmd_label(cmd: &Command) -> &'static str {
             AttackCmd::Rbcd(_) => "attack rbcd",
             AttackCmd::Constrained(_) => "attack constrained",
             AttackCmd::Asktgt(_) => "attack asktgt",
+            AttackCmd::Pre2k(_) => "attack pre2k",
             AttackCmd::Dcsync(_) => "attack dcsync",
             AttackCmd::Capture(_) => "attack capture",
             AttackCmd::Poison(_) => "attack poison",
@@ -1151,6 +1154,7 @@ async fn dispatch(cmd: Command) -> Result<()> {
         Command::Attack(AttackCmd::Rbcd(a)) => attacks::rbcd::rbcd(a).await,
         Command::Attack(AttackCmd::Constrained(a)) => attacks::rbcd::rbcd(a).await,
         Command::Attack(AttackCmd::Asktgt(a)) => attacks::asktgt::asktgt(a).await,
+        Command::Attack(AttackCmd::Pre2k(a)) => attacks::pre2k::pre2k(a).await,
         Command::Attack(AttackCmd::Dcsync(a)) => attacks::dcsync::dcsync(a).await,
         Command::Attack(AttackCmd::Capture(a)) => smb2_client::server::capture(&a.listen)
             .await
@@ -1918,6 +1922,7 @@ fn _attack_cmd_variant_count_check(cmd: &AttackCmd) -> usize {
         AttackCmd::Rbcd(_) => 1,
         AttackCmd::Constrained(_) => 1,
         AttackCmd::Asktgt(_) => 1,
+        AttackCmd::Pre2k(_) => 1,
         AttackCmd::Dcsync(_) => 1,
         AttackCmd::Capture(_) => 1,
         AttackCmd::Poison(_) => 1,

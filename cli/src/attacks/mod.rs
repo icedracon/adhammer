@@ -34,6 +34,7 @@ pub(crate) mod lsa;
 pub(crate) mod lsa_offline;
 pub(crate) mod mssql;
 pub(crate) mod ntds_offline;
+pub(crate) mod pre2k;
 pub(crate) mod ptt;
 pub(crate) mod rbcd;
 pub(crate) mod relay;
