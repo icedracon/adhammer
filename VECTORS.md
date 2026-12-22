@@ -116,19 +116,19 @@ Passive LDAP-only detection in `checks/adcs.rs`. Templates must be **published**
 | ESC9 | CT_FLAG_NO_SECURITY_EXTENSION + auth EKU | ✅ | |
 | ESC10 | Weak certificate mapping on DC | ✅ | `enum esc` reads the DC `Kdc\StrongCertificateBindingEnforcement` over MS-RRP (live-validated, Server 2022) |
 | ESC11 | ICPR RPC relay | 🔶 | Detection done (`enum esc`), and `attack relay --target icpr` is wired; matrix validation is still owed because CA auth-level policy decides the real outcome |
-| ESC12 | YubiHSM2-backed CA key (shell-on-CA forge surface) | ✅ | Detection: `enum esc` reads the CA `CSP\Provider` over MS-RRP and flags a YubiHSM KSP (Medium surface finding). Offense: `attack forge` mints + CA-signs a cert for any principal from a recovered CA cert+key (the post-host-compromise step). Out of scope: the host-local YubiHSM-auth-key extraction itself |
+| ESC12 | YubiHSM2-backed CA key (shell-on-CA forge surface) | ✅ | Detection: `enum esc` reads the CA `CSP\Provider` over MS-RRP and flags a YubiHSM KSP (Medium surface finding). Offense: `attack forge` mints + CA-signs a cert for any principal from a recovered CA cert+key (the post-host-compromise step; offline, not yet live-validated). Out of scope: the host-local YubiHSM-auth-key extraction itself |
 | ESC13 | Issuance policy → privileged group link | ✅ | |
 | ESC14 | Weak explicit cert mapping (`altSecurityIdentities`) | ✅ | Flags Subject-only / Issuer+Subject / RFC822 X509 mappings; live-validated |
 | ESC15 / EKUwu | Schema v1 + application-policy injection (CVE-2024-49019) | ✅ | Any enrollable v1 template; live-validated on the lab |
 | ESC16 | Security extension globally disabled on CA | ✅ | `enum esc` reads the policy-module `DisableExtensionList` over MS-RRP (live-validated, Server 2022) |
-| ESC17 | Enrollee-supplies-subject + Server-Authentication EKU (TLS impersonation) | ✅ | Passive LDAP detection in `checks/adcs.rs` (same template walk as ESC1/9); offensive `attack esc17` enrolls a dNSName-SAN server-auth cert via MS-ICPR |
+| ESC17 | Enrollee-supplies-subject + Server-Authentication EKU (TLS impersonation) | ✅ | Passive LDAP detection in `checks/adcs.rs` (same template walk as ESC1/9); offensive `attack esc17` enrolls a dNSName-SAN server-auth cert via MS-ICPR (not yet live-validated) |
 
 **Offensive AD CS:** ✅ **ESC1** enrollment end-to-end (`attack esc1`: PKCS#10 + spoofed-UPN SAN over
 MS-ICPR → client-auth cert → PKINIT TGT; live-validated low-priv → Administrator on Server 2022).
-✅ **ESC17** (`attack esc17`: dNSName-SAN CSR → server-auth cert via MS-ICPR → TLS-service
-impersonation, e.g. WSUS). ✅ **ESC12 forge** (`attack forge`: a recovered CA cert+key → a
+🔶 **ESC17** (`attack esc17`: dNSName-SAN CSR → server-auth cert via MS-ICPR → TLS-service
+impersonation, e.g. WSUS; not yet live-validated). 🔶 **ESC12 forge** (`attack forge`: a recovered CA cert+key → a
 locally-signed client-auth cert for any principal, offline — the certipy-forge equivalent; chains
-into `attack unpac` / `attack ptt`). Detection now covers
+into `attack unpac` / `attack ptt`; not yet live-validated). Detection now covers
 ESC1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17.
 
 ---
