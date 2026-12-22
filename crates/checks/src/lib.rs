@@ -11,6 +11,7 @@ use adhammer_core::Finding;
 use adhammer_graph::ControlGraph;
 
 pub mod adcs;
+pub mod adcs_ca;
 pub mod anomalies;
 pub mod anomalies_extra;
 pub mod esc_registry;
@@ -38,6 +39,7 @@ pub fn registry_ids() -> Vec<&'static str> {
 /// Build the default rule set. Add new rules here.
 pub fn registry() -> Vec<Box<dyn Check>> {
     vec![
+        Box::new(adcs_ca::CaSideHygiene),
         Box::new(privileged::AsrepRoastable),
         Box::new(privileged::KerberoastableAdmin),
         Box::new(privileged::UnconstrainedDelegation),

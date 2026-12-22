@@ -89,6 +89,8 @@ dependencies = [
  "adhammer-core",
  "adhammer-graph",
  "ms-crtd",
+ "picky-asn1-der",
+ "picky-asn1-x509",
  "tracing",
  "windows-sddl",
 ]

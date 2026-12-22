@@ -380,6 +380,15 @@ pub fn describe(id: &str) -> CheckMeta {
             control_areas: &["ADP-12", "ADP-13"],
             kill_chain_phase: "privilege-escalation",
         },
+        "A-AdcsCa" => CheckMeta {
+            title: "CA-side AD CS hygiene (weak signature, expiry, NTAuth, ESC8 surface)",
+            hypothetical_impact: "A weak or expired CA certificate, a foreign NTAuth CA, or an unprotected web-enrollment endpoint lets an attacker forge or relay authentication certificates for any forest principal.",
+            remediation: "Reissue CAs with SHA-256+, renew before expiry under change control, keep only intended enterprise CAs in NTAuth, and enforce HTTPS + EPA on web enrollment (or disable it).",
+            mitre: &["T1649"],
+            control_areas: &["ADP-12", "ADP-13"],
+            kill_chain_phase: "privilege-escalation",
+        },
+
         "A-WeakCertKeySize" => CheckMeta {
             title: "Cert template with weak key size (< 2048)",
             hypothetical_impact: "1024-bit RSA keys are feasible to factor. Certs issued from this template are forgeable given enough compute.",

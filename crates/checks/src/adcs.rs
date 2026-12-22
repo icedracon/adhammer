@@ -507,7 +507,7 @@ fn broad_rights(o: &AdObject, dsid: Option<&Sid>) -> (bool, bool) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn push(
+pub(crate) fn push(
     out: &mut Vec<Finding>,
     id: &str,
     title: &str,

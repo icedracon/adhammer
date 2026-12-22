@@ -17,6 +17,9 @@ windows-sddl = { workspace = true }
 adhammer-graph = { workspace = true }
 # Certificate template rule pack — operates on ms-crtd's typed CertTemplate view.
 ms-crtd = { workspace = true }
+# CA-side cert parsing (milestone 3): decode cACertificate blobs safely.
+picky-asn1-x509 = "0.14"
+picky-asn1-der = "0.5"
 # 1.4.8 WS-SCAN-ONLY-FILTER: warn on unknown check ids passed via --only/--skip
 # so a typo prints once and is silently ignored, instead of surprising the operator
 # with an unfiltered run.
