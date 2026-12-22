@@ -129,3 +129,4 @@ debian/tmp-home/
 debian/debhelper-build-stamp
 debian/files
 debian/*.substvars
+publish.log

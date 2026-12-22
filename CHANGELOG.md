@@ -5,6 +5,26 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-22 — AD CS ESC17 + ESC12
+
+### Added
+
+- **ESC17 (enrollee-supplies-subject + Server-Authentication EKU).** Passive LDAP
+  detection in the ADCS check (same template walk as ESC1/ESC9), plus
+  `attack esc17` — a dNSName-SAN CSR enrolled via MS-ICPR for a server-auth
+  certificate, enabling TLS-service impersonation (for example WSUS).
+- **ESC12 (YubiHSM-backed CA key / shell-on-CA forge surface).** Surfaced by
+  `enum esc` reading the CA `CSP\\Provider` over MS-RRP (Medium finding), plus
+  `attack forge` — an offline forge that mints and CA-signs a certificate for any
+  principal from a recovered CA cert+key (the post-host-compromise step).
+- Both wired into the interactive wizard and guided mode; registry-ESC banners
+  now include ESC12.
+
+### Notes
+
+- Built on 1.6.3 (correct age clock, scrubbed synthetic fixtures). No behaviour
+  change to existing checks.
+
 ## [1.6.3] — 2026-12-22 — Correct age clock and scrub lab identifiers
 
 ### Security

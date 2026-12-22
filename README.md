@@ -95,6 +95,15 @@ Read the [security policy](SECURITY.md), [validation ledger](docs/VALIDATION.md)
 
 <br />
 
+## What's new in v1.7.0
+
+- **AD CS ESC17** — enrollee-supplies-subject templates with a Server-Authentication
+  EKU. Detected passively over LDAP; `attack esc17` enrolls a dNSName-SAN server-auth
+  certificate via MS-ICPR for TLS-service impersonation (e.g. WSUS).
+- **AD CS ESC12** — a YubiHSM-backed CA key is flagged by `enum esc` over MS-RRP;
+  `attack forge` mints and CA-signs a certificate for any principal from a recovered
+  CA cert+key.
+
 ## What's new in v1.6.3
 
 - **Age checks read the real clock.** Nine time-based checks (krbtgt age,
