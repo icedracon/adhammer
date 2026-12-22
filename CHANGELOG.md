@@ -19,6 +19,10 @@ All notable changes to ADhammer are documented here. Format loosely follows
   principal from a recovered CA cert+key (the post-host-compromise step).
 - Both wired into the interactive wizard and guided mode; registry-ESC banners
   now include ESC12.
+- **Pre-publish leak scan.** `scripts/prepublish_leak_scan.py` fails the release
+  (and CI) if a packaged crate carries a non-synthetic internal AD identifier —
+  domain, private IP, NetBIOS host or NT:LM hash pair — with synthetic
+  placeholders sanctioned in `.githooks/release-allowlist.txt`.
 
 ### Notes
 

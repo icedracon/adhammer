@@ -158,6 +158,12 @@ jobs:
             echo "=== cargo package -p $c --list ==="
             cargo package -p "$c" --allow-dirty --no-verify --list > /dev/null
           done
+      - name: pre-publish leak scan (no real AD identifiers in packaged crates)
+        run: |
+          set -e
+          python3 scripts/test_prepublish_leak_scan.py
+          cargo package --workspace --allow-dirty --no-verify
+          python3 scripts/prepublish_leak_scan.py target/package
 
   # Post-cascade registry resolution. This can only pass after the bottom-up
   # crates.io waves have made each same-version internal dependency visible.

@@ -1,0 +1,31 @@
+# Synthetic AD identifiers allowed in published crates.
+#
+# scripts/prepublish_leak_scan.py flags any internal-use domain, private IP,
+# NetBIOS hostname or NT:LM hash pair found inside a packaged .crate that is
+# NOT listed here. These are documentation / test placeholders only and must
+# never name a real organization. Adding an entry is a deliberate, reviewed act
+# — this file is the one place a new synthetic identifier is sanctioned.
+#
+# This is why a real employer AD domain once reached crates.io: the old guard
+# matched shapes only and could not tell corp.local (synthetic) from a real
+# <org>.local. An allow-list of synthetic names catches the unknown real one.
+
+# Reserved / synthetic TLDs: never a real org (RFC 2606 / 6761 + our .corp lab).
+domain-tld example
+domain-tld test
+domain-tld invalid
+domain-tld localhost
+domain-tld corp
+
+# Synthetic .local roots used across tests, fixtures and docs.
+domain-root corp.local
+domain-root domain.local
+domain-root ini.local
+domain-root lab.local
+domain-root parent.local
+
+# Synthetic private-IP /24s used in tests and fixtures (the tool documents with
+# RFC 5737 192.0.2.x / 198.51.100.x / 203.0.113.x, which are always allowed).
+ip-prefix 10.0.0
+ip-prefix 10.0.1
+ip-prefix 192.168.10
