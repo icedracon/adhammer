@@ -1965,25 +1965,44 @@ mod readme_drift_tests {
     ///
     /// Compile-time half of the guard: `_attack_cmd_variant_count_check` above matches
     /// exhaustively on `AttackCmd`, so adding a variant without touching this file is a
-    /// build failure. Runtime half: the assertions below check the exact literals in
-    /// README.md.
+    /// build failure. Runtime half: the counts are introspected from the live clap tree
+    /// (not hard-coded), so the README can never silently drift from the real surface —
+    /// the way `attack (38)` did through 1.7.0/1.7.1 while the wired surface was 37.
     #[test]
     fn readme_attack_count_matches_wired_variants() {
-        const ATTACK_CMD_VARIANT_COUNT: usize = 38;
-        const CLI_METHODS_TOTAL: usize = 78; // 7 top-level + 1 setup + 22 enum + 38 attack + 4 kerb + 2 creds + 2 check + 1 ldap + 1 lsa
+        use clap::CommandFactory;
+
+        // Visible, invocable leaf subcommands of a command (clap's auto `help` and any
+        // `#[command(hide = true)]` verb excluded).
+        fn visible(c: &clap::Command) -> usize {
+            c.get_subcommands()
+                .filter(|s| !s.is_hide_set() && s.get_name() != "help")
+                .count()
+        }
+
+        let cmd = super::Cli::command();
+        // Attack verbs the user actually sees (hidden relay-listen / ntds-offline out).
+        let attack = cmd.find_subcommand("attack").map(visible).unwrap_or(0);
+        // Total invocable methods: a group contributes its visible leaf verbs, a leaf
+        // top-level command contributes 1.
+        let total: usize = cmd
+            .get_subcommands()
+            .filter(|s| !s.is_hide_set() && s.get_name() != "help")
+            .map(|s| visible(s).max(1))
+            .sum();
 
         let readme = include_str!("../../README.md");
         assert!(
-            readme.contains(&format!("attack ({ATTACK_CMD_VARIANT_COUNT})")),
-            "README `attack (N) — active` header drifted from AttackCmd; expected `attack ({ATTACK_CMD_VARIANT_COUNT})`."
+            readme.contains(&format!("attack ({attack})")),
+            "README `attack (N)` drifted from the wired AttackCmd surface; expected `attack ({attack})`."
         );
         assert!(
-            readme.contains(&format!("## CLI methods ({CLI_METHODS_TOTAL})")),
-            "README `## CLI methods (N)` heading drifted; expected `## CLI methods ({CLI_METHODS_TOTAL})`."
+            readme.contains(&format!("## CLI methods ({total})")),
+            "README `## CLI methods (N)` heading drifted; expected `## CLI methods ({total})` (computed from the clap tree)."
         );
         assert!(
-            readme.contains(&format!("#cli-methods-{CLI_METHODS_TOTAL}")),
-            "README sidebar anchor `#cli-methods-N` drifted; expected `#cli-methods-{CLI_METHODS_TOTAL}`."
+            readme.contains(&format!("#cli-methods-{total}")),
+            "README sidebar anchor `#cli-methods-N` drifted; expected `#cli-methods-{total}`."
         );
     }
 }
