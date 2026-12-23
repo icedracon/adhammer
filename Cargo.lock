@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "adhammer-bloodhound",
  "adhammer-checks",
@@ -70,7 +70,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-bloodhound"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "adhammer-core",
  "ldap3",
@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-checks"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "adhammer-core",
  "adhammer-graph",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-collector"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "adhammer-core",
  "anyhow",
@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-core"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "ipnet",
  "serde",
@@ -126,7 +126,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-graph"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "ad-acl",
  "adhammer-core",
@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-kerberos"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "adhammer-core",
  "anyhow",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-ldap"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "anyhow",
  "smb2-client",
@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-report"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "adhammer-checks",
  "adhammer-core",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-sdk"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "adhammer-bloodhound",
  "adhammer-checks",
@@ -206,7 +206,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-secrets"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "aes 0.9.3",
  "cbc 0.2.1",
@@ -220,7 +220,7 @@ dependencies = [
 
 [[package]]
 name = "adhammer-sysvol"
-version = "1.7.1"
+version = "1.7.2"
 dependencies = [
  "adhammer-core",
  "aes 0.9.3",

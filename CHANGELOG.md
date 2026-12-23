@@ -5,6 +5,14 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [1.7.2] — 2026-12-23 — honest CLI-method counts + clap-introspecting drift guard; single-pass multi-source control-path Dijkstra
+
+### Fixed
+- README CLI-method counts were wrong and the drift test could not catch it: it string-matched a hand-maintained constant instead of the real clap surface. `attack` claimed 38 while the wired, non-hidden verb surface is 37; the method table was missing three shipped verbs (`enum esc8-epa`, `attack pre2k`, `creds pwquality`); the "CLI methods" total read 78 vs the real 79. The guard now introspects the live `Cli::command()` tree for both the attack count and the total, so the README can never silently drift from the wired surface again.
+
+### Changed
+- Control-path engine: `paths_to_tier0` is now a single multi-source Dijkstra — every Tier-0 node seeded at distance 0 in one heap, the reached Tier-0 carried along each relaxation — solving the whole graph in O(E + V·logV) instead of one backward pass per Tier-0 node, and reporting one cheapest path per principal to its nearest Tier-0 (d(s) in the path-engine model). The `scan`/`auto` "paths to Tier-0" figure now counts at-risk principals.
+
 ## [1.7.1] — 2026-12-22 — enum adcs anonymous-bind fix; lab-identifier scrub; ADCS/attack chains live-validated
 
 ### Fixed

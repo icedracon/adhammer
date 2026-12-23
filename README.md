@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <strong>Source v1.7.1</strong> &nbsp;·&nbsp; <a href="https://adhammer.dev/guide.html#release-171">AD CS inventory fix</a>
+  <strong>Source v1.7.2</strong> &nbsp;·&nbsp; <a href="https://adhammer.dev/guide.html#release-172">Honest method counts · single-pass path engine</a>
   &nbsp;·&nbsp; <a href="https://adhammer.dev/guide.html#checks">61 audit rules</a>
   &nbsp;·&nbsp; <a href="https://adhammer.dev/sample/rescan.html">Sample report</a>
 </p>
@@ -102,6 +102,23 @@ Read the [security policy](https://github.com/icedracon/adhammer/blob/main/SECUR
 </details>
 
 <br />
+
+## What's new in v1.7.2
+
+**The documented command list now matches what the tool ships — exactly.** The
+method reference had drifted: three verbs that shipped in earlier builds
+(`enum esc8-epa`, `attack pre2k`, `creds pwquality`) were missing from the list,
+and the headline counts were off by one.
+
+- **Counts you can trust.** The CLI-method counts are now generated from the
+  tool's own command tree, so the reference can never silently fall out of step
+  with the verbs the binary actually carries.
+- **Control-path analysis in one pass.** The Tier-0 reachability engine now
+  solves the whole directory in a single sweep and reports how many principals
+  can reach Tier-0 — a clearer at-risk figure than one route per principal per
+  domain controller.
+
+[Changelog](https://github.com/icedracon/adhammer/blob/main/CHANGELOG.md) · [Validation ledger](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md)
 
 ## What's new in v1.7.1
 
