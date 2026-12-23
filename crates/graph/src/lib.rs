@@ -381,55 +381,67 @@ impl ControlGraph {
     }
 
     /// Every principal that can reach any Tier-0 node, with the cheapest route and the exact
-    /// steps it walks.
+    /// steps it walks — one path per principal, to the *nearest* Tier-0.
     ///
-    /// Dijkstra runs *backwards* from each Tier-0 node over incoming edges, so the recorded
-    /// predecessor is the next hop forwards — reversing it yields the attacker's route.
+    /// A single multi-source Dijkstra: every Tier-0 node is seeded at distance 0 in one heap
+    /// and the search relaxes *backwards* over incoming edges, so `dist[s]` converges to
+    /// d(s) — the cost of the cheapest route from `s` to whichever Tier-0 is nearest — and
+    /// `root[s]` records which Tier-0 that is. Non-negative edge weights make Dijkstra
+    /// correct; the reverse walk is needed because there is one goal set (Tier-0) and many
+    /// sources. The whole graph is solved in one O(E + V·logV) pass, not one pass per Tier-0
+    /// node. The recorded predecessor is the next hop forwards, so reversing it yields the
+    /// attacker's route.
     pub fn paths_to_tier0(&self) -> Vec<AttackPath> {
         use petgraph::Direction::Incoming;
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
 
-        let mut out = Vec::new();
+        // next[x] = (node after x on the way to its nearest Tier-0, edge x -> that node)
+        // root[x] = the Tier-0 node x reaches most cheaply (carried along each relaxation)
+        let mut next: HashMap<NodeIndex, (NodeIndex, EdgeKind)> = HashMap::new();
+        let mut dist: HashMap<NodeIndex, u32> = HashMap::new();
+        let mut root: HashMap<NodeIndex, NodeIndex> = HashMap::new();
+        let mut heap = BinaryHeap::new();
+
         for tix in self.g.node_indices().filter(|&i| self.g[i].tier0) {
-            // next[x] = (node after x on the way to tix, edge x -> that node)
-            let mut next: HashMap<NodeIndex, (NodeIndex, EdgeKind)> = HashMap::new();
-            let mut dist: HashMap<NodeIndex, u32> = HashMap::new();
-            let mut heap = BinaryHeap::new();
-
             dist.insert(tix, 0);
+            root.insert(tix, tix);
             heap.push(Reverse((0u32, tix.index())));
+        }
 
-            while let Some(Reverse((cost, raw))) = heap.pop() {
-                let node = NodeIndex::new(raw);
-                if cost > *dist.get(&node).unwrap_or(&u32::MAX) {
-                    continue;
-                }
-                for e in self.g.edges_directed(node, Incoming) {
-                    let src = e.source();
-                    let kind = *e.weight();
-                    let nc = cost.saturating_add(kind.weight());
-                    if nc < *dist.get(&src).unwrap_or(&u32::MAX) {
-                        dist.insert(src, nc);
-                        next.insert(src, (node, kind));
-                        heap.push(Reverse((nc, src.index())));
-                    }
+        while let Some(Reverse((cost, raw))) = heap.pop() {
+            let node = NodeIndex::new(raw);
+            if cost > *dist.get(&node).unwrap_or(&u32::MAX) {
+                continue;
+            }
+            let node_root = root[&node];
+            for e in self.g.edges_directed(node, Incoming) {
+                let src = e.source();
+                let kind = *e.weight();
+                let nc = cost.saturating_add(kind.weight());
+                if nc < *dist.get(&src).unwrap_or(&u32::MAX) {
+                    dist.insert(src, nc);
+                    next.insert(src, (node, kind));
+                    root.insert(src, node_root);
+                    heap.push(Reverse((nc, src.index())));
                 }
             }
+        }
 
-            for (src, cost) in dist {
-                if src == tix || self.g[src].tier0 {
-                    continue;
-                }
-                out.push(AttackPath {
+        let mut out: Vec<AttackPath> = dist
+            .into_iter()
+            .filter(|&(src, _)| !self.g[src].tier0)
+            .map(|(src, cost)| {
+                let tix = root[&src];
+                AttackPath {
                     principal: self.g[src].label.clone(),
                     principal_sid: self.g[src].sid.to_string(),
                     target: self.g[tix].label.clone(),
                     cost,
                     steps: self.walk(src, tix, &next),
-                });
-            }
-        }
+                }
+            })
+            .collect();
         out.sort_by(|a, b| a.cost.cmp(&b.cost).then(a.principal.cmp(&b.principal)));
         out
     }
