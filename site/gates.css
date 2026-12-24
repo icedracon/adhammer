@@ -154,3 +154,14 @@ dialog:not([open]){pointer-events:none}
 @media (max-width:389px){.bar .btn{padding:0 7px;font-size:15px}.bar button{width:42px}}
 @media (min-width:901px){.hint{position:relative;max-width:min(350px,24cqw)}.hint:before{content:"";position:absolute;inset:-10px -18px;z-index:-1;background:#0a0c0fb0;filter:blur(12px)}}
 @media (min-width:901px) and (max-width:1360px){.hint{max-width:29cqw}}
+.pre{filter:blur(clamp(5px,.9vw,16px));animation:none!important}
+.intro :is(.wall,.intro-film){opacity:0}
+.intro.lit .intro-film{opacity:1;transition:opacity .9s cubic-bezier(.3,0,.3,1)}.intro.lit .wall{opacity:1;transition:opacity 0s 1s}
+.intro.glow .intro-film{display:none}.intro.glow.lit .wall{transition:opacity .9s cubic-bezier(.3,0,.3,1)}
+.motion.intro .view{animation-play-state:paused}.motion.intro.lit .view{animation-play-state:running}
+.intro .gates polygon{vector-effect:none;stroke:#cdd6de;stroke-width:1;stroke-opacity:.62;stroke-dasharray:1;stroke-linecap:butt;animation:draw .55s cubic-bezier(.4,0,.2,1) var(--d) both;transition:stroke-opacity .9s,stroke .5s var(--d),fill .5s var(--d)}
+.intro.glow .open polygon{stroke:#ff6a2b;stroke-opacity:1;fill:#ff6a2b3d}
+.intro.lit .gates polygon{stroke-opacity:0;fill:transparent;transition:stroke-opacity .9s,fill .9s}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.motion.intro .say h1{animation:arrive .7s cubic-bezier(.23,1,.32,1) .35s both}.motion.intro .say .what{animation:arrive .6s cubic-bezier(.23,1,.32,1) .55s both}.motion.intro .floor{animation:arrive .5s cubic-bezier(.23,1,.32,1) .7s both}
+@keyframes arrive{from{opacity:0;transform:translateY(12px)}}

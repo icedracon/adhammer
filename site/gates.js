@@ -1,17 +1,31 @@
 const $=s=>document.querySelector(s),root=document.documentElement,D=JSON.parse($('#data').textContent)
 const motion=root.classList.contains('motion'),hero=$('#hero'),view=$('.view'),stage=$('#stage'),tip=$('#tip'),dlg=$('#gate')
 const doors=[...document.querySelectorAll('.gates a')],box=doors.map(a=>a.querySelector('polygon').getBBox())
-const near=i=>`assets/gates/near/${String(i).padStart(2,'0')}${innerWidth*devicePixelRatio>1700&&innerWidth>900?'-l.avif':'.webp'}`
+const near=i=>`assets/gates/near/${String(i).padStart(2,'0')}${innerWidth*devicePixelRatio>1700&&innerWidth>900&&!(navigator.connection?.saveData||navigator.connection?.downlink<2)?'-l.avif':'.webp'}`
 const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
 
 view.scrollLeft=(view.scrollWidth-view.clientWidth)*.38
 
 if(root.classList.contains('intro')){
-  const film=$('.intro-film'),done=()=>root.classList.remove('intro')
+  const film=$('.intro-film'),wall=$('.wall'),born=performance.now();let over=false
+  const done=()=>{over=true;root.classList.remove('intro','lit','glow','opening')}
+  root.classList.add('opening')
   film.addEventListener('playing',()=>film.classList.add('live'),{once:true})
-  film.addEventListener('ended',()=>{film.style.transition='opacity .5s';done()},{once:true});film.addEventListener('error',done,{once:true})
-  const late=setTimeout(()=>{if(!film.classList.contains('live')){film.pause();film.removeAttribute('src');done()}},innerWidth<901?3200:2400)
-  film.addEventListener('canplay',()=>film.play().catch(()=>{clearTimeout(late);done()}),{once:true})
+  film.addEventListener('ended',()=>{film.style.transition='opacity .5s';done()},{once:true});film.addEventListener('error',()=>still(),{once:true})
+  const drawn=new Promise(r=>setTimeout(r,Math.max(0,1350-born)))
+  const still=async()=>{
+    if(over||root.classList.contains('glow'))return
+    film.pause();film.removeAttribute('src');root.classList.add('glow')
+    const from=performance.now();await drawn;await wall.decode().catch(()=>{})
+    await new Promise(r=>setTimeout(r,Math.max(0,from+900-performance.now())));if(over)return
+    root.classList.add('lit');setTimeout(done,1000)
+  }
+  const late=setTimeout(still,Math.max(1300,(innerWidth<901?3300:2900)-born))
+  film.addEventListener('canplay',async()=>{
+    await drawn;if(over||root.classList.contains('glow'))return
+    clearTimeout(late);root.classList.add('lit');setTimeout(()=>film.play().catch(still),450)
+  },{once:true})
+  document.addEventListener('click',e=>{if(e.target.closest('a[data-gate]'))done()},{capture:true,once:true})
 }
 
 const dim=document.createElementNS('http://www.w3.org/2000/svg','path');dim.id='dim';dim.setAttribute('fill-rule','evenodd');$('.gates').prepend(dim)
@@ -24,10 +38,24 @@ function show(i){
   tip.style.translate=`${x}px ${i<13?r.bottom-h.top+12:y}px`;tip.classList.toggle('under',i<13);tip.classList.add('on')
 }
 const hide=()=>{tip.classList.remove('on');dim.classList.remove('on')}
-const warm=new Set;const preload=i=>{if(!warm.has(i)){warm.add(i);const m=new Image;m.src=near(i)}}
+const warm=new Map;let rest=0
+function preload(i,low){
+  for(const[k,m]of warm)if(k!==i&&!m.complete){m.src='';warm.delete(k)}
+  if(!warm.has(i)){const m=new Image;m.fetchPriority=low?'low':'high';m.src=near(i);warm.set(i,m)}
+}
+const soon=i=>{clearTimeout(rest);rest=setTimeout(()=>preload(i),120)}
+const small=new Image,pre=$('#g-pre').getContext('2d');small.onload=()=>{if(now>=0)sketch(now)}
+const sketch=i=>{if(!small.src)small.src='assets/gates/gates-61.webp';pre.clearRect(0,0,120,80);if(small.naturalWidth)pre.drawImage(small,i%8*120,(i>>3)*80,120,80,0,0,120,80)}
+addEventListener('load',()=>{small.src='assets/gates/gates-61.webp'})
+function reveal(m,i){
+  const then=()=>setTimeout(()=>{if(now===i&&dlg.open)preload((i+1)%61,true)},80)
+  if(m.complete&&m.naturalWidth){m.style.opacity='';return then()}
+  m.style.opacity=0
+  m.decode().then(()=>{m.style.opacity='';if(motion)m.animate([{opacity:0},{opacity:1}],{duration:320,easing:'ease'});then()},()=>{})
+}
 doors.forEach((a,i)=>{
-  a.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){show(i);preload(i)}});a.addEventListener('pointerleave',hide)
-  a.addEventListener('focus',()=>{if(a.matches(':focus-visible')){show(i);preload(i)}});a.addEventListener('blur',hide)
+  a.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){show(i);soon(i)}});a.addEventListener('pointerleave',()=>{clearTimeout(rest);hide()})
+  a.addEventListener('focus',()=>{if(a.matches(':focus-visible')){show(i);soon(i)}});a.addEventListener('blur',hide)
   a.setAttribute('tabindex',i===5?0:-1)
 })
 const rove=i=>{doors.forEach((a,k)=>a.setAttribute('tabindex',k===i?0:-1));doors[i].focus()}
@@ -55,7 +83,7 @@ function mark(i){
 const ahead=i=>{const n=[...OPEN.filter(k=>k>i),...OPEN.filter(k=>k<=i)];return n.find(k=>!seen.has(k))??n[0]}
 function fill(i){
   now=aim=i;cells.forEach((c,k)=>c.classList.toggle('now',k===i));const d=D[i],row=(t,v)=>`<dt>${t}</dt><dd>${v}</dd>`,s=$('#g-state')
-  if(!$('#g-img').src.endsWith(near(i)))$('#g-img').src=near(i);s.className='s' in d?'tag hot':'tag'
+  sketch(i);const m=$('#g-img');if(!m.src.endsWith(near(i))){m.fetchPriority='high';m.src=near(i)}reveal(m,i);s.className='s' in d?'tag hot':'tag'
   s.textContent=`Gate ${String(i+1).padStart(2,'0')}. `+('s' in d?`Open. ${d.s} finding in the sample.`:'Closed. No finding in this sample.')
   $('#g-title').textContent=d.p||d.q;$('#g-link').href='guide.html#check-'+d.id
   let h='s' in d?'':`<p class="note">${'That is not an all-clear. It means the sample report lists nothing here.'}</p>`,id=`<p class="gid"><span>${esc(d.t)}</span><code id="g-id">${d.id}</code></p>`;if(!('s' in d))h+=id
@@ -63,14 +91,14 @@ function fill(i){
   h+='<dl>'
   h+=row('What exactly it checks',esc(d.w))+row('s' in d?'Keep in mind':'Why it matters',esc(d.y))+row('s' in d?'Before you change it':'How to fix',esc(d.f))+row('How to verify',esc(d.v))
   if('s' in d)h+=row('In the second audit',d.r?'Still listed.':'No longer listed.')
-  $('#g-body').innerHTML=h+`</dl><p class="deep"><a href="${d.m[0]}">Read more: ${esc(d.m[1])}</a></p>`;$('.sheet').scrollTop=0;mark(i);history.replaceState(null,'','#gate-'+d.id);preload((i+1)%61)
+  $('#g-body').innerHTML=h+`</dl><p class="deep"><a href="${d.m[0]}">Read more: ${esc(d.m[1])}</a></p>`;$('.sheet').scrollTop=0;mark(i);history.replaceState(null,'','#gate-'+d.id)
 }
 const rise=(n,y)=>[$('#g-state'),$('#g-title'),$('#g-body')].forEach((e,k)=>e.animate([{opacity:0,transform:`translateY(${y}px)`},{opacity:1,transform:'none'}],{duration:n,delay:k*45,easing:'cubic-bezier(.23,1,.32,1)',fill:'backwards'}))
 async function step(by,still,to){
-  const i=aim=to??(aim+by+61)%61,n=++turn,m=new Image;m.src=near(i);await wait(m.decode().catch(()=>{}),900)
-  if(n!==turn||!dlg.open)return
+  const i=aim=to??(aim+by+61)%61,n=++turn,m=new Image;preload(i);m.fetchPriority='high';m.src=near(i);await wait(m.decode().catch(()=>{}),260)
+  if(n!==turn||!dlg.open){if(!m.complete)m.src='';return}
   const old=$('#g-img');dlg.querySelectorAll('.was').forEach(e=>e.remove())
-  m.id='g-img';m.className='pic';m.alt='';m.style.animation='none';old.replaceWith(m)
+  m.id='g-img';m.className='pic';m.alt='';m.style.animation='none';old.replaceWith(m);if(!old.complete)old.src=''
   if(motion&&!still){old.removeAttribute('id');old.className='pic was';old.style.animation='none';m.after(old);old.animate([{opacity:1},{opacity:0}],{duration:280,easing:'ease',fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove())}
   fill(i);if(motion&&!still)rise(220,5)
 }
@@ -81,8 +109,8 @@ async function open(i,a){
   const img=new Image;img.src=near(i);const ready=img.decode().catch(()=>{})
   if(motion&&a&&stage.contains(a)){
     const b=box[i];stage.style.transformOrigin=`${(b.x+b.width/2)/10}% ${(b.y+b.height/2)/6.25}%`;stage.style.transform='scale(3.4)';root.classList.add('zoom')
-    await Promise.all([new Promise(r=>setTimeout(r,400)),wait(ready,1200)])
-  }else await wait(ready,500)
+    await Promise.all([new Promise(r=>setTimeout(r,400)),wait(ready,600)])
+  }else await wait(ready,260)
   turn++;$('#g-img').style.animation='';fill(i);dlg.showModal();if(motion)rise(420,12);$('#g-title').focus();busy=false
 }
 document.addEventListener('click',e=>{
@@ -104,10 +132,13 @@ if(motion){
   const sec=$('.fix'),two=$('.stage.two'),steps=[...document.querySelectorAll('.step')],cut=$('.fix .proof'),first=$('.fix .near'),late=document.querySelectorAll('.late')
   const films=[[$('.film'),'shut',.08,.44],[$('.film2'),'close',.66,.86]].map(([v,n,a,b])=>({v,n,a,b,ok:false}))
   let t=0,want=0,run=false
-  new IntersectionObserver((x,o)=>{
-    if(!x[0].isIntersecting)return;o.disconnect()
-    films.forEach(async f=>{try{f.v.src=URL.createObjectURL(await(await fetch(`assets/gates/${f.n}.mp4`)).blob());f.v.addEventListener('loadeddata',()=>{f.ok=true;f.v.classList.add('live');go()},{once:true})}catch{}})
-  },{rootMargin:'120% 0px'}).observe(sec)
+  let asked=false
+  const get=()=>{
+    if(asked)return;asked=true
+    films.forEach(async f=>{try{f.v.preload='auto';f.v.src=URL.createObjectURL(await(await fetch(`assets/gates/${f.n}.mp4`,{priority:'low'})).blob());f.v.addEventListener('loadeddata',()=>{f.ok=true;f.v.classList.add('live');go()},{once:true})}catch{}})
+  }
+  new IntersectionObserver((x,o)=>{if(x[0].isIntersecting){o.disconnect();get()}},{rootMargin:'-8px 0px'}).observe(sec)
+  if(navigator.connection?.downlink>=5&&!navigator.connection.saveData)addEventListener('load',()=>setTimeout(get,4000))
   const span=(p,a,b)=>Math.min(1,Math.max(0,(p-a)/(b-a)))
   const tick=()=>{
     t+=(want-t)*.2;if(Math.abs(want-t)<.0015)t=want
