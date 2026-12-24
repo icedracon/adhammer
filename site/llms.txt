@@ -1,11 +1,41 @@
 # ADhammer
 
-> Explore hidden access paths in Active Directory. Review 61 default audit rules in ADhammer v1.7.1 and compare two sample reports from v1.6.1.
+> Explore hidden access paths in Active Directory. Review 61 default audit rules in ADhammer v1.7.2 and compare two sample reports made with the same version.
 
 - [ADhammer](https://adhammer.dev/)
 - [Active Directory audit guides](https://adhammer.dev/knowledge/)
+- [One path per account in v1.7.2](https://adhammer.dev/guide.html#release-172)
 - [AD CS inventory fix in v1.7.1](https://adhammer.dev/guide.html#release-171)
 - [Audit guide](https://adhammer.dev/guide.html)
 - [Sample audit report](https://adhammer.dev/sample/original.html)
 - [Sample rescan report](https://adhammer.dev/sample/rescan.html)
 - [Source and releases](https://github.com/icedracon/adhammer)
+
+## Methods
+
+- [Commands](https://adhammer.dev/commands.html): copy-ready audit commands for version 1.7.2
+- [Kerberoasting](https://adhammer.dev/methods/kerberoasting.html): What Kerberoasting is, which Active Directory accounts are exposed, how to list them with one read-only command and how to close the gap.
+- [AS-REP roasting](https://adhammer.dev/methods/as-rep-roasting.html): What AS-REP roasting is, how to find Active Directory accounts with Kerberos pre-authentication disabled, and how to switch the safeguard back on.
+- [Unconstrained delegation](https://adhammer.dev/methods/unconstrained-delegation.html): Why a server trusted for unconstrained delegation can act as anyone who connects, how to list such computers and how to move to a narrower setting.
+- [Constrained delegation](https://adhammer.dev/methods/constrained-delegation.html): Read which services an account may act towards, spot constrained delegation that points at a domain controller, and remove what nobody uses.
+- [Resource-based constrained delegation](https://adhammer.dev/methods/resource-based-constrained-delegation.html): RBCD explained for administrators: where msDS-AllowedToActOnBehalfOfOtherIdentity is set, who it lets in and how to clear entries you do not need.
+- [Golden tickets and the krbtgt password](https://adhammer.dev/methods/golden-ticket-krbtgt.html): Why an old krbtgt password keeps a golden ticket valid, how to read its age and how to reset it twice without breaking sign-in.
+- [RC4 and DES in Kerberos](https://adhammer.dev/methods/rc4-kerberos.html): Find Active Directory service accounts without AES, prepare for the Kerberos RC4 change of CVE-2026-20833 and switch RC4 and DES off safely.
+- [Duplicate SPNs](https://adhammer.dev/methods/duplicate-spn.html): Duplicate service principal names break Kerberos sign-in. Find them with setspn, decide which account is right and remove the extra one.
+- [DCSync and paths to Domain Admins](https://adhammer.dev/methods/dcsync-domain-admin-paths.html): What DCSync is, which entries on the domain grant it, and how a chain of groups and permissions leads an ordinary account to Domain Admins.
+- [Shadow credentials](https://adhammer.dev/methods/shadow-credentials.html): How a key in msDS-KeyCredentialLink allows sign-in without a password, how to find accounts that have one and which permissions to review.
+- [The Protected Users group](https://adhammer.dev/methods/protected-users.html): What the Protected Users group blocks, which administrators belong in it, which accounts must stay out and how to move people in without lockouts.
+- [Hidden and dormant administrators](https://adhammer.dev/methods/admincount-dormant-admins.html): Find administrators nobody watches: old adminCount marks, disabled accounts, privileged primary groups and use of the built-in Administrator.
+- [Group Policy Creator Owners](https://adhammer.dev/methods/gpo-creator-owners.html): Why membership of Group Policy Creator Owners matters, how to list the members and how to delegate Group Policy work more narrowly.
+- [Exchange permissions in Active Directory](https://adhammer.dev/methods/exchange-permissions-active-directory.html): On-premises Exchange adds powerful groups to Active Directory. See which groups to review and what to do with rights left behind by an old server.
+- [Configuration Manager (SCCM) in Active Directory](https://adhammer.dev/methods/sccm-system-management-container.html): Check who can write to the System Management container that clients use to find Configuration Manager (SCCM, MECM) site servers.
+- [LAPS coverage](https://adhammer.dev/methods/laps-coverage.html): Find enabled computers without a visible LAPS expiry date, look into overdue passwords and close the gap that lets one local password open many machines.
+- [Who can read a gMSA password](https://adhammer.dev/methods/gmsa-password-access.html): Audit which computers and groups may retrieve the password of a group managed service account and narrow the list to the servers that need it.
+- [BadSuccessor and dMSA accounts](https://adhammer.dev/methods/badsuccessor-dmsa.html): What BadSuccessor was, what the August 2025 update for CVE-2025-53779 changed and what to review if your domain has delegated managed service accounts.
+- [Passwords in description fields](https://adhammer.dev/methods/passwords-in-description.html): Any signed-in user can usually read the description field in Active Directory. Find passwords left in descriptions, notes and old attributes.
+- [Reversible password encryption](https://adhammer.dev/methods/reversible-encryption.html): Reversible encryption lets Active Directory recover a password in clear text. Find it in the domain policy and on single accounts, and turn it off.
+- [Passwords that never expire](https://adhammer.dev/methods/password-never-expires.html): List Active Directory accounts whose password never expires, is years old or is not required at all, and fix them without stopping a service.
+- [SID history and SID filtering](https://adhammer.dev/methods/sid-history.html): SID history keeps old access after a migration. Find accounts that still carry it, check SID filtering on trusts and clean both up safely.
+- [Anonymous and legacy read access](https://adhammer.dev/methods/pre-windows-2000-anonymous-access.html): Old compatibility settings let too many people read your directory. Check Pre-Windows 2000 Compatible Access, anonymous LDAP and the Guest account.
+- [Stale computer accounts](https://adhammer.dev/methods/stale-computer-accounts.html): Find enabled computers that have not signed in or changed their password for six months, and retire them without breaking a live machine.
+- [Unsupported Windows versions](https://adhammer.dev/methods/unsupported-operating-systems.html): List every Windows version in your domain, spot servers that no longer get security updates and check your domain functional level.

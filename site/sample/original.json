@@ -1,5 +1,6 @@
 {
-  "public_note": "Public sample · validation commands removed · forest administrator group labeled by RID",
+  "public_note": "Public sample · validation commands removed · forest administrator group labeled by RID. The long notes of the check coverage are left out; the guide explains every check.",
+  "tool": "adhammer 1.7.2",
   "schema_version": 1,
   "domain": "DC=corp,DC=local",
   "total_score": 562,
@@ -46,7 +47,8 @@
       ],
       "impact": "Any compromised principal in the listed path can write the ACL, gain DCSync/GenericAll on Tier-0, extract the krbtgt hash, and forge a golden ticket. Cost=1 means one dangerous action away, not one hop of pivoting.",
       "remediation": "Review the listed principals and remove unexpected ACEs (WriteDacl/GenericAll/Replication rights); re-apply the AdminSDHolder template where appropriate.",
-      "weight_bonus": 24
+      "weight_bonus": 24,
+      "status": "observed"
     },
     {
       "id": "P-KerberoastAdmin",
@@ -71,7 +73,8 @@
       ],
       "impact": "Any domain user requests a TGS for the account, cracks the encrypted portion offline, recovers the admin's plaintext password. Direct tier-0 compromise — the account is already privileged, so no further privesc is needed.",
       "remediation": "Convert to gMSA, or set a 25+ char random password and force AES-only encryption.",
-      "weight_bonus": 10
+      "weight_bonus": 10,
+      "status": "observed"
     },
     {
       "id": "P-UnconstrainedDelegation",
@@ -96,7 +99,8 @@
       ],
       "impact": "Attacker with control of this host coerces a DC to authenticate to it (via any RPC coercion vector), then extracts the DC's TGT from LSASS. That TGT does DCSync → krbtgt hash → golden ticket → indefinite domain persistence.",
       "remediation": "Remove unconstrained delegation; use constrained delegation with protocol transition only where required; add Tier-0 accounts to Protected Users.",
-      "weight_bonus": 10
+      "weight_bonus": 10,
+      "status": "observed"
     },
     {
       "id": "P-AsrepRoast",
@@ -121,7 +125,8 @@
       ],
       "impact": "An unauthenticated attacker requests an AS-REP for the account, cracks the encrypted timestamp offline, and logs in as the user. Common initial foothold — with weak passwords this is minutes; combined with any downstream privesc it becomes domain compromise.",
       "remediation": "Remove the 'Do not require Kerberos preauthentication' flag; enforce AES; long passwords for any account that must keep it.",
-      "weight_bonus": 5
+      "weight_bonus": 5,
+      "status": "observed"
     },
     {
       "id": "P-SensitiveGroups",
@@ -146,7 +151,8 @@
       ],
       "impact": "Members of these groups (Backup Operators, Server Operators, Print Operators, Account Operators, DnsAdmins, etc.) can escalate to Domain Admin via well-documented paths (SeBackupPrivilege dumps SAM, DnsAdmin ServerLevelPluginDll, etc.). Any account here should be treated as Tier-0.",
       "remediation": "Empty these groups; use just-in-time membership for the rare legitimate operation.",
-      "weight_bonus": 5
+      "weight_bonus": 5,
+      "status": "observed"
     },
     {
       "id": "S-UnsupportedOs",
@@ -171,7 +177,8 @@
       ],
       "impact": "EoL OSes miss every security patch since their EoL date. Local privilege escalation via known unpatched CVEs, protocol downgrade (SMBv1, RC4-only), and no support for modern Kerberos/RPC hardening.",
       "remediation": "Decommission or isolate; where unavoidable, apply ESU and segment the network.",
-      "weight_bonus": 3
+      "weight_bonus": 3,
+      "status": "observed"
     },
     {
       "id": "A-KrbtgtAge",
@@ -191,12 +198,13 @@
       "evidence": [
         {
           "source": "LDAP CN=krbtgt,CN=Users,DC=corp,DC=local:pwdLastSet",
-          "value": "pwdLastSet=133557120000000000 FILETIME (~420 days ago, ≥180)"
+          "value": "pwdLastSet=134062560000000000 FILETIME (~420 days ago, ≥180)"
         }
       ],
       "impact": "The krbtgt hash signs every Kerberos TGT. If an attacker recovered it more than one rotation ago (via DCSync or NTDS dump), all TGTs they forge remain valid: golden-ticket persistence that survives password resets.",
       "remediation": "Rotate the krbtgt password twice (with >10h between rotations) using the Microsoft reset script.",
-      "weight_bonus": 0
+      "weight_bonus": 0,
+      "status": "observed"
     },
     {
       "id": "P-AdminDelegatable",
@@ -226,7 +234,8 @@
       ],
       "impact": "Attacker coerces the admin to authenticate to a delegation-enabled host, captures the TGT, and replays it — Tier-0 access without the password.",
       "remediation": "Set 'account is sensitive and cannot be delegated' (UAC NOT_DELEGATED) on Tier-0 accounts, or add them to Protected Users.",
-      "weight_bonus": 6
+      "weight_bonus": 6,
+      "status": "observed"
     },
     {
       "id": "P-KerberoastableUser",
@@ -256,7 +265,8 @@
       ],
       "impact": "Attacker Kerberoasts the account, cracks a weak password offline in minutes-to-hours, and logs in as the service account — often a foothold for further privilege escalation.",
       "remediation": "Use gMSA or 25+ char random passwords, enforce AES-only, and remove unused SPNs.",
-      "weight_bonus": 4
+      "weight_bonus": 4,
+      "status": "observed"
     },
     {
       "id": "A-PrivPwdNeverExpires",
@@ -286,7 +296,8 @@
       ],
       "impact": "The password never rotates, so once cracked or captured (Kerberoast, NTDS dump, historical breach) it remains valid indefinitely. Privileged accounts are the highest-value targets; DONT_EXPIRE_PASSWORD on any is a persistence gift.",
       "remediation": "Remove DONT_EXPIRE_PASSWORD from privileged accounts; migrate service accounts to gMSA.",
-      "weight_bonus": 4
+      "weight_bonus": 4,
+      "status": "observed"
     },
     {
       "id": "A-MachineAccountQuota",
@@ -311,7 +322,8 @@
       ],
       "impact": "Any authenticated user can create up to that many computer objects, then abuse RBCD (msDS-AllowedToActOnBehalfOfOtherIdentity) via the newly-created machine account to impersonate any user against any service the machine controls, including Tier-0.",
       "remediation": "Set ms-DS-MachineAccountQuota to 0 and delegate computer-join to a dedicated group.",
-      "weight_bonus": 0
+      "weight_bonus": 0,
+      "status": "observed"
     },
     {
       "id": "A-Rc4Kerberos",
@@ -341,7 +353,8 @@
       ],
       "impact": "TGS tickets for these accounts are encrypted with RC4-HMAC (MD4 of NT hash). Kerberoasting cracks them ~10x faster than AES-encrypted tickets, and unpatched RC4 downgrade lets an attacker force RC4 for any account.",
       "remediation": "Set msDS-SupportedEncryptionTypes to AES128+AES256 (0x18) on service accounts and DCs.",
-      "weight_bonus": 0
+      "weight_bonus": 0,
+      "status": "observed"
     },
     {
       "id": "A-ProtectedUsers",
@@ -370,7 +383,8 @@
       ],
       "impact": "Protected Users hardens membership against most credential-theft (no RC4 TGT, no unconstrained delegation, no NTLM). Empty = Tier-0 accounts remain vulnerable to Kerberoasting, PtH, and delegation abuse.",
       "remediation": "Add Tier-0 accounts to Protected Users after validating compatibility.",
-      "weight_bonus": 0
+      "weight_bonus": 0,
+      "status": "observed"
     },
     {
       "id": "S-Inactive",
@@ -390,12 +404,13 @@
       "evidence": [
         {
           "source": "LDAP CN=frank,OU=Staff,DC=corp,DC=local:lastLogonTimestamp",
-          "value": "133692768000000000 (263d ago, > 180d inactivity threshold)"
+          "value": "134198208000000000 (263d ago, > 180d inactivity threshold)"
         }
       ],
       "impact": "Stale accounts with valid credentials are the easiest lateral-movement path. They're rarely monitored, their passwords are old (crackable), and they may hold group memberships whose relevance the owners have forgotten.",
       "remediation": "Disable or remove accounts unused beyond the inactivity threshold.",
-      "weight_bonus": 0
+      "weight_bonus": 0,
+      "status": "observed"
     }
   ],
   "top_paths": [
@@ -480,32 +495,6 @@
     {
       "principal": "SRV-FILE01$",
       "principal_sid": "S-1-5-21-1000000000-2000000000-3000000000-1002",
-      "target": "Domain Controllers",
-      "cost": 2,
-      "steps": [
-        {
-          "from": "SRV-FILE01$",
-          "from_sid": "S-1-5-21-1000000000-2000000000-3000000000-1002",
-          "edge": "UnconstrainedDelegation",
-          "to": "DC01$",
-          "to_sid": "S-1-5-21-1000000000-2000000000-3000000000-1001",
-          "impact": "coerce the target to authenticate here and its TGT is captured, then replayed",
-          "mitigation": "clear TRUSTED_FOR_DELEGATION, put Tier-0 in Protected Users, block the coercion RPCs"
-        },
-        {
-          "from": "DC01$",
-          "from_sid": "S-1-5-21-1000000000-2000000000-3000000000-1001",
-          "edge": "MemberOf",
-          "to": "Domain Controllers",
-          "to_sid": "S-1-5-21-1000000000-2000000000-3000000000-516",
-          "impact": "inherits every privilege of the group",
-          "mitigation": "remove the principal from the group"
-        }
-      ]
-    },
-    {
-      "principal": "SRV-FILE01$",
-      "principal_sid": "S-1-5-21-1000000000-2000000000-3000000000-1002",
       "target": "DC01$",
       "cost": 2,
       "steps": [
@@ -557,6 +546,778 @@
       ],
       "impact": "plant KeyCredentialLink on the DCSync-capable principal → PKINIT for its TGT → DCSync the whole domain.",
       "present": false
+    }
+  ],
+  "coverage": [
+    {
+      "id": "A-AdcsCa",
+      "findings": 0,
+      "title": "CA-side AD CS hygiene (weak signature, expiry, NTAuth, ESC8 surface)",
+      "mitre": [
+        "T1649"
+      ],
+      "control_areas": [
+        "ADP-12",
+        "ADP-13"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-Exchange",
+      "findings": 0,
+      "title": "On-prem Exchange privilege (groups + PrivExchange domain write)",
+      "mitre": [
+        "T1003.006"
+      ],
+      "control_areas": [
+        "ADP-04",
+        "ADP-15"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "P-Sccm",
+      "findings": 0,
+      "title": "SCCM / MECM deployment and System Management container ACL",
+      "mitre": [
+        "T1072"
+      ],
+      "control_areas": [
+        "ADP-04",
+        "ADP-15"
+      ],
+      "kill_chain_phase": "lateral-movement"
+    },
+    {
+      "id": "P-AsrepRoast",
+      "findings": 1,
+      "title": "Accounts do not require Kerberos pre-authentication",
+      "mitre": [
+        "T1558.004"
+      ],
+      "control_areas": [
+        "ADP-05"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "P-KerberoastAdmin",
+      "findings": 1,
+      "title": "Privileged accounts are Kerberoastable (SPN + adminCount=1)",
+      "mitre": [
+        "T1558.003"
+      ],
+      "control_areas": [
+        "ADP-05",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-UnconstrainedDelegation",
+      "findings": 1,
+      "title": "Unconstrained delegation on non-DC principals",
+      "mitre": [
+        "T1558.002"
+      ],
+      "control_areas": [
+        "ADP-04",
+        "ADP-15"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "P-DcsyncPath",
+      "findings": 1,
+      "title": "Direct control path to Tier-0 detected",
+      "mitre": [
+        "T1003.006",
+        "T1078"
+      ],
+      "control_areas": [
+        "ADP-17",
+        "ADP-03"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "P-ShadowCred",
+      "findings": 0,
+      "title": "Shadow Credentials path to Tier-0 detected",
+      "mitre": [
+        "T1556.007"
+      ],
+      "control_areas": [
+        "ADP-18",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-SensitiveGroups",
+      "findings": 1,
+      "title": "Populated sensitive / Tier-0-equivalent groups",
+      "mitre": [
+        "T1078"
+      ],
+      "control_areas": [
+        "ADP-23"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-GmsaRead",
+      "findings": 0,
+      "title": "gMSA readable by broad principals",
+      "mitre": [
+        "T1552.001"
+      ],
+      "control_areas": [
+        "ADP-06"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-SidHistory",
+      "findings": 0,
+      "title": "SIDHistory populated on account",
+      "mitre": [
+        "T1134.005"
+      ],
+      "control_areas": [
+        "ADP-25",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-Rbcd",
+      "findings": 0,
+      "title": "Resource-Based Constrained Delegation writeable",
+      "mitre": [
+        "T1550.003"
+      ],
+      "control_areas": [
+        "ADP-04"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-ConstrainedDelegation",
+      "findings": 0,
+      "title": "Constrained delegation to service",
+      "mitre": [
+        "T1550.003"
+      ],
+      "control_areas": [
+        "ADP-04"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-KerberoastableUser",
+      "findings": 1,
+      "title": "Kerberoastable service accounts (user + SPN)",
+      "mitre": [
+        "T1558.003"
+      ],
+      "control_areas": [
+        "ADP-05"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-AdminDelegatable",
+      "findings": 1,
+      "title": "Privileged accounts are delegatable (missing 'sensitive, cannot be delegated')",
+      "mitre": [
+        "T1078"
+      ],
+      "control_areas": [
+        "ADP-04",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-KeyCredentialOnAdmin",
+      "findings": 0,
+      "title": "msDS-KeyCredentialLink set on Tier-0 account",
+      "mitre": [
+        "T1556.007"
+      ],
+      "control_areas": [
+        "ADP-18",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "persistence"
+    },
+    {
+      "id": "P-BroadInTier0",
+      "findings": 0,
+      "title": "Non-admin user in Tier-0 group",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-22"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "P-KeyAdmins",
+      "findings": 0,
+      "title": "Populated Key Admins / Enterprise Key Admins",
+      "mitre": [
+        "T1556.007"
+      ],
+      "control_areas": [
+        "ADP-18",
+        "ADP-23"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-AdminNotProtected",
+      "findings": 0,
+      "title": "Administrator not in Protected Users",
+      "mitre": [
+        "T1550.002"
+      ],
+      "control_areas": [
+        "ADP-24",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-ForeignInPriv",
+      "findings": 0,
+      "title": "Cross-forest principal in privileged group",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-22",
+        "ADP-25"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "P-ComputerInPriv",
+      "findings": 0,
+      "title": "Computer account in a Tier-0 group",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-22"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "P-ConstrainedToDc",
+      "findings": 0,
+      "title": "Constrained delegation to DC service",
+      "mitre": [
+        "T1550.003"
+      ],
+      "control_areas": [
+        "ADP-04",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "P-GpoCreatorOwners",
+      "findings": 0,
+      "title": "Non-default members of Group Policy Creator Owners",
+      "mitre": [
+        "T1484.001"
+      ],
+      "control_areas": [
+        "ADP-30"
+      ],
+      "kill_chain_phase": "lateral-movement"
+    },
+    {
+      "id": "P-LapsCoverage",
+      "findings": 0,
+      "title": "Computers without LAPS coverage",
+      "mitre": [
+        "T1078.003"
+      ],
+      "control_areas": [
+        "ADP-06"
+      ],
+      "kill_chain_phase": "lateral-movement"
+    },
+    {
+      "id": "P-PasswdNotReqd",
+      "findings": 0,
+      "title": "Accounts with PASSWD_NOTREQD set",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-07",
+        "ADP-06"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "A-MachineAccountQuota",
+      "findings": 1,
+      "title": "ms-DS-MachineAccountQuota = 10 (any user can join computers)",
+      "mitre": [
+        "T1078"
+      ],
+      "control_areas": [
+        "ADP-14",
+        "ADP-04"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "A-KrbtgtAge",
+      "findings": 1,
+      "title": "krbtgt password not rotated in ~420 days",
+      "mitre": [
+        "T1558.001"
+      ],
+      "control_areas": [
+        "ADP-28",
+        "ADP-20"
+      ],
+      "kill_chain_phase": "persistence"
+    },
+    {
+      "id": "A-ReversibleEncryption",
+      "findings": 0,
+      "title": "Accounts store passwords with reversible encryption",
+      "mitre": [
+        "T1552.001"
+      ],
+      "control_areas": [
+        "ADP-08"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "A-Rc4Kerberos",
+      "findings": 1,
+      "title": "Service accounts negotiate RC4 Kerberos encryption",
+      "mitre": [
+        "T1558.003"
+      ],
+      "control_areas": [
+        "ADP-09",
+        "ADP-05"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "A-BadSuccessor",
+      "findings": 0,
+      "title": "Delegated Managed Service Accounts present (badSuccessor exposure)",
+      "mitre": [
+        "T1098.007"
+      ],
+      "control_areas": [
+        "ADP-29"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "A-PasswordPolicy",
+      "findings": 0,
+      "title": "Weak domain password policy",
+      "mitre": [
+        "T1110.003"
+      ],
+      "control_areas": [
+        "ADP-07"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "A-DsHeuristics",
+      "findings": 0,
+      "title": "dSHeuristics anonymous LDAP bind allowed",
+      "mitre": [
+        "T1087.002"
+      ],
+      "control_areas": [
+        "ADP-01",
+        "ADP-10"
+      ],
+      "kill_chain_phase": "enumeration"
+    },
+    {
+      "id": "A-PreWin2000",
+      "findings": 0,
+      "title": "Pre-Windows 2000 Compatible Access has Anonymous or Everyone",
+      "mitre": [
+        "T1087.002"
+      ],
+      "control_areas": [
+        "ADP-01",
+        "ADP-02"
+      ],
+      "kill_chain_phase": "enumeration"
+    },
+    {
+      "id": "A-ProtectedUsers",
+      "findings": 1,
+      "title": "Protected Users group is empty",
+      "mitre": [
+        "T1078"
+      ],
+      "control_areas": [
+        "ADP-24"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "A-GuestEnabled",
+      "findings": 0,
+      "title": "Built-in Guest account is enabled",
+      "mitre": [
+        "T1078.001"
+      ],
+      "control_areas": [
+        "ADP-02",
+        "ADP-01"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "A-PasswordInDescription",
+      "findings": 0,
+      "title": "User description contains apparent password",
+      "mitre": [
+        "T1552.001"
+      ],
+      "control_areas": [
+        "ADP-06"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "A-WeakFgpp",
+      "findings": 0,
+      "title": "Fine-Grained Password Policy weaker than default",
+      "mitre": [
+        "T1110.003"
+      ],
+      "control_areas": [
+        "ADP-07"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "A-CleartextSecret",
+      "findings": 0,
+      "title": "Cleartext secret in SYSVOL / GPP cpassword",
+      "mitre": [
+        "T1552.006"
+      ],
+      "control_areas": [
+        "ADP-06"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "A-DomainReversiblePwd",
+      "findings": 0,
+      "title": "Domain policy stores all passwords with reversible encryption",
+      "mitre": [
+        "T1552.001"
+      ],
+      "control_areas": [
+        "ADP-08",
+        "ADP-07"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "A-AdcsEsc",
+      "findings": 0,
+      "title": "Multiple AD CS ESC misconfigurations",
+      "mitre": [
+        "T1649"
+      ],
+      "control_areas": [
+        "ADP-12",
+        "ADP-13"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "A-WeakCertKeySize",
+      "findings": 0,
+      "title": "Cert template with weak key size (< 2048)",
+      "mitre": [
+        "T1552.004"
+      ],
+      "control_areas": [
+        "ADP-12"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "T-SidFiltering",
+      "findings": 0,
+      "title": "Trust does not enforce SID filtering",
+      "mitre": [
+        "T1134.005"
+      ],
+      "control_areas": [
+        "ADP-25",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "T-SelectiveAuth",
+      "findings": 0,
+      "title": "Trust does not enforce selective authentication",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-25"
+      ],
+      "kill_chain_phase": "lateral-movement"
+    },
+    {
+      "id": "T-TgtDelegation",
+      "findings": 0,
+      "title": "TGT delegation across forest trust enabled",
+      "mitre": [
+        "T1550.002"
+      ],
+      "control_areas": [
+        "ADP-25",
+        "ADP-04"
+      ],
+      "kill_chain_phase": "domain-dominance"
+    },
+    {
+      "id": "T-Rc4Trust",
+      "findings": 0,
+      "title": "Trust uses RC4 encryption",
+      "mitre": [
+        "T1558.001"
+      ],
+      "control_areas": [
+        "ADP-25",
+        "ADP-09"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "T-TransitiveExternal",
+      "findings": 0,
+      "title": "External trust configured as transitive",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-25"
+      ],
+      "kill_chain_phase": "lateral-movement"
+    },
+    {
+      "id": "S-Inactive",
+      "findings": 1,
+      "title": "1 accounts inactive > 180 days",
+      "mitre": [
+        "T1078"
+      ],
+      "control_areas": [
+        "ADP-26"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "S-UnsupportedOs",
+      "findings": 1,
+      "title": "Unsupported / end-of-life operating systems in the domain",
+      "mitre": [
+        "T1078"
+      ],
+      "control_areas": [
+        "ADP-26"
+      ],
+      "kill_chain_phase": "lateral-movement"
+    },
+    {
+      "id": "S-OldPassword",
+      "findings": 0,
+      "title": "User account passwords not rotated in >2 years",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-07",
+        "ADP-26"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "S-StaleComputers",
+      "findings": 0,
+      "title": "Stale computers (no logon in >180 days)",
+      "mitre": [
+        "T1078.001"
+      ],
+      "control_areas": [
+        "ADP-26"
+      ],
+      "kill_chain_phase": "persistence"
+    },
+    {
+      "id": "S-MachinePwAge",
+      "findings": 0,
+      "title": "Machine account password not rotated in >90 days",
+      "mitre": [
+        "T1550.002"
+      ],
+      "control_areas": [
+        "ADP-27",
+        "ADP-20"
+      ],
+      "kill_chain_phase": "persistence"
+    },
+    {
+      "id": "S-LapsExpired",
+      "findings": 0,
+      "title": "LAPS password expired but not rotated",
+      "mitre": [
+        "T1078.003"
+      ],
+      "control_areas": [
+        "ADP-06",
+        "ADP-27"
+      ],
+      "kill_chain_phase": "lateral-movement"
+    },
+    {
+      "id": "S-DuplicateSpn",
+      "findings": 0,
+      "title": "Duplicate SPN on two accounts",
+      "mitre": [
+        "T1558.003"
+      ],
+      "control_areas": [
+        "ADP-05"
+      ],
+      "kill_chain_phase": "lateral-movement"
+    },
+    {
+      "id": "A-PrivPwdNeverExpires",
+      "findings": 1,
+      "title": "2 privileged accounts with non-expiring passwords",
+      "mitre": [
+        "T1078"
+      ],
+      "control_areas": [
+        "ADP-07",
+        "ADP-22"
+      ],
+      "kill_chain_phase": "persistence"
+    },
+    {
+      "id": "A-DesOnly",
+      "findings": 0,
+      "title": "Accounts restricted to DES Kerberos keys",
+      "mitre": [
+        "T1558.003"
+      ],
+      "control_areas": [
+        "ADP-09",
+        "ADP-05"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "A-FunctionalLevel",
+      "findings": 0,
+      "title": "Domain / forest functional level obsolete",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-24",
+        "ADP-09"
+      ],
+      "kill_chain_phase": "privilege-escalation"
+    },
+    {
+      "id": "S-DisabledInPrivGroup",
+      "findings": 0,
+      "title": "Disabled accounts still stamped privileged (adminCount=1)",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-22",
+        "ADP-26"
+      ],
+      "kill_chain_phase": "persistence"
+    },
+    {
+      "id": "S-NeverLoggedOn",
+      "findings": 0,
+      "title": "Accounts that have never logged on",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-26"
+      ],
+      "kill_chain_phase": "initial-access"
+    },
+    {
+      "id": "P-PrimaryGroupPriv",
+      "findings": 0,
+      "title": "Account privileged via primaryGroupID (hidden membership)",
+      "mitre": [
+        "T1078.002",
+        "T1055"
+      ],
+      "control_areas": [
+        "ADP-22",
+        "ADP-03"
+      ],
+      "kill_chain_phase": "persistence"
+    },
+    {
+      "id": "P-DormantPrivileged",
+      "findings": 0,
+      "title": "Privileged accounts have not logged on in >90 days",
+      "mitre": [
+        "T1078.003"
+      ],
+      "control_areas": [
+        "ADP-22",
+        "ADP-26"
+      ],
+      "kill_chain_phase": "persistence"
+    },
+    {
+      "id": "P-DefaultAdminActive",
+      "findings": 0,
+      "title": "Built-in Administrator account is active",
+      "mitre": [
+        "T1078.002"
+      ],
+      "control_areas": [
+        "ADP-22",
+        "ADP-24"
+      ],
+      "kill_chain_phase": "initial-access"
     }
   ],
   "bh_svg": "<svg class=\"bh-graph\" role=\"img\" aria-label=\"Principal graph\" viewBox=\"0 0 960 540\" xmlns=\"http://www.w3.org/2000/svg\"><defs><marker id=\"bh-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"currentColor\"/></marker></defs><g id=\"bh-scene\"><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-516\" x1=\"102\" y1=\"270\" x2=\"606\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>DC01$ → Domain Controllers : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1002\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" x1=\"232\" y1=\"270\" x2=\"102\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>SRV-FILE01$ → DC01$ : UnconstrainedDelegation</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1202\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-512\" x1=\"610\" y1=\"270\" x2=\"480\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>IT-Ops → Domain Admins : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-512\" x1=\"228\" y1=\"270\" x2=\"480\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Domain Admins : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-513\" x1=\"228\" y1=\"270\" x2=\"358\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Domain Users : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-519\" x1=\"228\" y1=\"270\" x2=\"858\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Forest admins (RID 519) : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-502\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-513\" x1=\"354\" y1=\"270\" x2=\"358\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>krbtgt → Domain Users : MemberOf</title></line><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" transform=\"translate(102,270)\" tabindex=\"0\"><title>DC01$ · S-1-5-21-1000000000-2000000000-3000000000-1001 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">DC01$</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-500\" transform=\"translate(228,270)\" tabindex=\"0\"><title>Administrator · S-1-5-21-1000000000-2000000000-3000000000-500 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Administrator</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-502\" transform=\"translate(354,270)\" tabindex=\"0\"><title>krbtgt · S-1-5-21-1000000000-2000000000-3000000000-502 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">krbtgt</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-512\" transform=\"translate(480,270)\" tabindex=\"0\"><title>Domain Admins · S-1-5-21-1000000000-2000000000-3000000000-512 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Admins</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-516\" transform=\"translate(606,270)\" tabindex=\"0\"><title>Domain Controllers · S-1-5-21-1000000000-2000000000-3000000000-516 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Control…</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-518\" transform=\"translate(732,270)\" tabindex=\"0\"><title>Schema Admins · S-1-5-21-1000000000-2000000000-3000000000-518 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Schema Admins</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-519\" transform=\"translate(858,270)\" tabindex=\"0\"><title>Forest admins (RID 519) · S-1-5-21-1000000000-2000000000-3000000000-519 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">RID 519</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1002\" transform=\"translate(232,270)\" tabindex=\"0\"><title>SRV-FILE01$ · S-1-5-21-1000000000-2000000000-3000000000-1002 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">SRV-FILE01$</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-513\" transform=\"translate(358,270)\" tabindex=\"0\"><title>Domain Users · S-1-5-21-1000000000-2000000000-3000000000-513 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Users</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1202\" transform=\"translate(610,270)\" tabindex=\"0\"><title>IT-Ops · S-1-5-21-1000000000-2000000000-3000000000-1202 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">IT-Ops</text></g></g><text class=\"bh-footer\" x=\"480\" y=\"532\" text-anchor=\"middle\">showing 10/40 nodes (Tier-0 + direct neighbors) · 7/35 edges — pruned 30 for legibility</text><script><![CDATA[\n(function(){\n  var svg = document.currentScript && document.currentScript.ownerSVGElement;\n  if (!svg) return;\n  var scene = svg.querySelector('#bh-scene');\n  if (!scene) return;\n  var tx = 0, ty = 0, s = 1;\n  var drag = null;\n  function apply(){ scene.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + s + ')'); }\n  svg.addEventListener('mousedown', function(e){\n    if (e.button !== 0) return;\n    if (e.target.closest('.bh-node')) return; // node click, not pan\n    drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };\n    svg.style.cursor = 'grabbing';\n  });\n  window.addEventListener('mousemove', function(e){\n    if (!drag) return;\n    tx = drag.tx + (e.clientX - drag.x);\n    ty = drag.ty + (e.clientY - drag.y);\n    apply();\n  });\n  window.addEventListener('mouseup', function(){\n    drag = null;\n    svg.style.cursor = '';\n  });\n  svg.addEventListener('wheel', function(e){\n    e.preventDefault();\n    var factor = e.deltaY < 0 ? 1.15 : (1/1.15);\n    var ns = Math.max(0.4, Math.min(4.0, s * factor));\n    // Zoom about cursor: keep the point under the cursor stationary.\n    var rect = svg.getBoundingClientRect();\n    var vb = svg.viewBox.baseVal;\n    var cx = (e.clientX - rect.left) / rect.width * vb.width;\n    var cy = (e.clientY - rect.top) / rect.height * vb.height;\n    tx = cx - (cx - tx) * (ns / s);\n    ty = cy - (cy - ty) * (ns / s);\n    s = ns;\n    apply();\n  }, { passive: false });\n  function clearSel(){\n    scene.querySelectorAll('.bh-dim').forEach(function(el){ el.classList.remove('bh-dim'); });\n  }\n  scene.addEventListener('click', function(e){\n    var g = e.target.closest('.bh-node');\n    if (!g) { clearSel(); return; }\n    var sid = g.getAttribute('data-sid');\n    var neighbors = new Set([sid]);\n    scene.querySelectorAll('.bh-edge').forEach(function(edge){\n      var f = edge.getAttribute('data-from'), t = edge.getAttribute('data-to');\n      if (f === sid) neighbors.add(t);\n      if (t === sid) neighbors.add(f);\n    });\n    scene.querySelectorAll('.bh-node').forEach(function(n){\n      if (neighbors.has(n.getAttribute('data-sid'))) n.classList.remove('bh-dim');\n      else n.classList.add('bh-dim');\n    });\n    scene.querySelectorAll('.bh-edge').forEach(function(edge){\n      var f = edge.getAttribute('data-from'), t = edge.getAttribute('data-to');\n      if (f === sid || t === sid) edge.classList.remove('bh-dim');\n      else edge.classList.add('bh-dim');\n    });\n  });\n  window.addEventListener('keydown', function(e){ if (e.key === 'Escape') clearSel(); });\n})();\n]]></script></svg>"
