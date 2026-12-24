@@ -75,7 +75,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!over&&root.classList.contai
 addEventListener('scroll',()=>{if(!over&&root.classList.contains('hell')&&scrollY>innerHeight*.5)done()},{passive:true})
 document.addEventListener('visibilitychange',()=>{if(!over&&root.classList.contains('hell'))document.hidden?film.pause():film.play().catch(()=>{})})
 if(root.classList.contains('hell'))hell(false);else if(root.classList.contains('intro'))drawn()
-if((innerWidth>900||innerWidth/hero.clientHeight<=.6)&&film.canPlayType('video/mp4')&&!root.classList.contains('late'))reel.hidden=false
+if((innerWidth>900||innerWidth/hero.clientHeight<=.7)&&film.canPlayType('video/mp4')&&!root.classList.contains('late'))reel.hidden=false
 
 const dim=document.createElementNS('http://www.w3.org/2000/svg','path');dim.id='dim';dim.setAttribute('fill-rule','evenodd');$('.gates').prepend(dim)
 const W={Critical:1,High:.62,Medium:.38,Low:.2}
