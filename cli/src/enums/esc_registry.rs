@@ -144,6 +144,7 @@ pub(crate) async fn esc_registry_scan(a: EscArgs) -> Result<()> {
         for h in &hits {
             ui::warn(&format!("{} — {}", h.id, h.title));
             ui::field("detail", &h.detail);
+            ui::field("fix", adhammer_core::check_meta::remediation(h.id));
         }
         ui::warn(&format!(
             "{} registry-based ESC exposure(s) on {}",

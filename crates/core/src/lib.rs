@@ -7,6 +7,7 @@
 //! Every non-`core` library crate in the workspace is `forbid(unsafe_code)`
 //! and this crate's `unsafe` is confined to that one Windows-only function.
 
+pub mod check_meta;
 pub mod finding;
 pub mod object;
 pub mod redact;

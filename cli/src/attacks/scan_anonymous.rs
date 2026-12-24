@@ -48,7 +48,7 @@ pub async fn run(url: &str, insecure: bool) -> Result<AnonymousReport> {
             evidence: Vec::new(),
             detail: format!("open: {list}"),
             impact: None,
-            remediation: "External attack surface — restrict inbound to management scope.".into(),
+            remediation: adhammer_core::check_meta::remediation("F-OpenPorts").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
         });
@@ -91,9 +91,7 @@ pub async fn run(url: &str, insecure: bool) -> Result<AnonymousReport> {
                     "Anonymous readers can enumerate directory objects — pre-auth recon material."
                         .into()
                 }),
-                remediation:
-                    "Set dSHeuristics 7th char to 0 (default) to disable anonymous subtree read."
-                        .into(),
+                remediation: adhammer_core::check_meta::remediation("F-RootDSE").into(),
                 weight_bonus: 0,
                 exchange: Vec::new(),
             });
@@ -122,7 +120,7 @@ pub async fn run(url: &str, insecure: bool) -> Result<AnonymousReport> {
                 impact: (!req).then(|| {
                     "Coerced auth (PetitPotam / PrinterBug) can be relayed to this host for SMB code execution.".into()
                 }),
-                remediation: "Enforce SMB signing on every server and DC via GPO.".into(),
+                remediation: adhammer_core::check_meta::remediation("F-SmbSigning").into(),
                 weight_bonus: 0,
                 exchange: Vec::new(),
             });

@@ -4,6 +4,7 @@
 
 use super::Check;
 use crate::util::{builtin_sid, domain_sid_with_rid, is_broad};
+use adhammer_core::check_meta::remediation;
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
 use adhammer_core::object::uac;
 use adhammer_core::sid::Sid;
@@ -87,7 +88,7 @@ impl Check for SensitiveGroups {
             evidence,
             detail: "Members of Account/Backup/Print/Server Operators and DnsAdmins can escalate to Domain Admin; Schema Admins should be empty outside schema changes.".into(),
             impact: Some("Members of these groups (Backup Operators, Server Operators, Print Operators, Account Operators, DnsAdmins, etc.) can escalate to Domain Admin via well-documented paths (SeBackupPrivilege dumps SAM, DnsAdmin ServerLevelPluginDll, etc.). Any account here should be treated as Tier-0.".into()),
-            remediation: "Empty these groups; use just-in-time membership for the rare legitimate operation.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -139,7 +140,7 @@ impl Check for GmsaReadableByBroad {
             evidence,
             detail: "msDS-GroupMSAMembership grants password retrieval to a low-privilege group; any member can recover the gMSA's credentials.".into(),
             impact: Some("The gMSA password is DPAPI-NG-wrapped and readable by any principal in msDS-GroupMSAMembership. A broad principal here means an unprivileged attacker recovers the gMSA's password, then impersonates the service, often a Tier-0 helper.".into()),
-            remediation: "Restrict PrincipalsAllowedToRetrieveManagedPassword to specific hardened hosts.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -198,7 +199,7 @@ impl Check for SidHistory {
                 evidence,
                 detail: "The account's sIDHistory injects a privileged RID (e.g. 512/519), granting that privilege transparently — a classic persistence / migration abuse.".into(),
                 impact: Some("The Kerberos PAC includes sIDHistory SIDs as group memberships. If the account is ever authenticated, it acts with the listed privileged group's rights: silent, permanent escalation invisible in memberOf.".into()),
-                remediation: "Remove privileged SIDs from sIDHistory; investigate how they were added.".into(),
+                remediation: remediation("P-SidHistoryPriv").into(),
             });
         }
         if !any.is_empty() {
@@ -224,7 +225,7 @@ impl Check for SidHistory {
                 evidence,
                 detail: "sIDHistory outside an active migration is unusual and expands effective access; review for legitimacy.".into(),
                 impact: Some("The Kerberos PAC includes sIDHistory SIDs as group memberships. If the account is ever authenticated, it acts with the listed privileged group's rights: silent, permanent escalation invisible in memberOf.".into()),
-                remediation: "Clear sIDHistory once migrations complete.".into(),
+                remediation: remediation("P-SidHistoryAny").into(),
             });
         }
         out
@@ -283,7 +284,7 @@ impl Check for RbcdConfigured {
             evidence,
             detail: "msDS-AllowedToActOnBehalfOfOtherIdentity grants a low-privilege principal S4U2Proxy rights, allowing impersonation of any user to the object.".into(),
             impact: Some("The listed target's msDS-AllowedToActOnBehalfOfOtherIdentity grants a broad principal (or one they control) the ability to S4U2Self+S4U2Proxy as any user against the target's services: silent full impersonation.".into()),
-            remediation: "Remove the RBCD entry or restrict it to a specific, trusted service account.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -333,7 +334,7 @@ impl Check for LapsCoverage {
             evidence,
             detail: "Machines with no LAPS-managed local administrator password are prone to shared/static local admin creds enabling lateral movement.".into(),
             impact: Some("Local admin passwords are either shared across the fleet (lateral movement pivot in one hop) or unmanaged/weak. A single-machine compromise cascades domain-wide via reused local-admin credentials.".into()),
-            remediation: "Deploy Windows LAPS domain-wide and confirm expiration attributes populate.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -375,7 +376,7 @@ impl Check for PasswordNotRequired {
             evidence,
             detail: "PASSWD_NOTREQD lets the account be set to (or keep) an empty password, bypassing the password policy.".into(),
             impact: Some("The account can authenticate with an empty password. Any spray/enumeration script tries blank first: one authenticated shell inside the domain, often on a service account with more rights than expected.".into()),
-            remediation: "Clear the flag and enforce a password reset.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -435,7 +436,7 @@ impl Check for ConstrainedDelegation {
             evidence,
             detail: "The account can request service tickets to the listed SPNs as ANY user (S4U2Proxy). If its credentials or a protocol-transition path are compromised, it impersonates privileged users to those services.".into(),
             impact: Some("Attacker who controls this account runs S4U2Self+S4U2Proxy to impersonate a Domain Admin to the target service — lateral movement or Tier-0 access without the target's password.".into()),
-            remediation: "Scope delegation tightly; prefer resource-based constrained delegation; mark sensitive accounts 'account is sensitive and cannot be delegated' / add to Protected Users.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -487,7 +488,7 @@ impl Check for KerberoastableUsers {
             evidence,
             detail: "Any authenticated user can request a TGS for these SPN-holding accounts and crack the encrypted portion offline to recover the account's password.".into(),
             impact: Some("Attacker Kerberoasts the account, cracks a weak password offline in minutes-to-hours, and logs in as the service account — often a foothold for further privilege escalation.".into()),
-            remediation: "Use gMSA or 25+ char random passwords, enforce AES-only, and remove unused SPNs.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -536,7 +537,7 @@ impl Check for AdminsDelegatable {
             evidence,
             detail: "The account's TGT can be delegated. An unconstrained-delegation host that the account authenticates to caches its TGT; a constrained/RBCD path can impersonate it.".into(),
             impact: Some("Attacker coerces the admin to authenticate to a delegation-enabled host, captures the TGT, and replays it — Tier-0 access without the password.".into()),
-            remediation: "Set 'account is sensitive and cannot be delegated' (UAC NOT_DELEGATED) on Tier-0 accounts, or add them to Protected Users.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -582,7 +583,7 @@ impl Check for KeyCredentialOnAdmin {
             evidence,
             detail: "msDS-KeyCredentialLink is set on a Tier-0 account. If not a deliberate Windows Hello for Business enrollment, it is a planted PKINIT key granting silent authentication as the account.".into(),
             impact: Some("An attacker who planted the key PKINITs as the admin at will — a passwordless, password-reset-surviving backdoor into Tier-0.".into()),
-            remediation: "Verify every KeyCredentialLink on privileged accounts; remove unexpected NGC keys; restrict who can write msDS-KeyCredentialLink on Tier-0 objects.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -644,7 +645,7 @@ impl Check for BroadInTier0Group {
             evidence,
             detail: "A low-privilege / everyone-scoped principal is a direct member of Domain/Enterprise/Schema Admins or Administrators — every authenticated user inherits Tier-0.".into(),
             impact: Some("Any authenticated user is already Domain Admin — DCSync the krbtgt, forge a golden ticket, own the forest. No escalation needed.".into()),
-            remediation: "Remove the broad principal from the Tier-0 group immediately; audit how and when it was added.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -704,7 +705,7 @@ impl Check for KeyAdminsPopulated {
             evidence,
             detail: "Members of Key Admins / Enterprise Key Admins can write msDS-KeyCredentialLink on directory objects, letting them register an NGC key and PKINIT as the target — a domain-wide Shadow Credentials primitive.".into(),
             impact: Some("A member adds a key credential to any account (including a Domain Admin) and authenticates via PKINIT as that principal — passwordless impersonation without touching the target's password.".into()),
-            remediation: "Empty these groups unless Windows Hello for Business enrollment genuinely requires them; use just-in-time membership and treat any member as Tier-0.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -768,7 +769,7 @@ impl Check for AdminNotProtected {
             evidence,
             detail: "The domain uses Protected Users, but these adminCount=1 accounts are not members — they keep the credential-theft exposures Protected Users would remove (RC4 TGTs, delegation, NTLM, long ticket lifetime).".into(),
             impact: Some("These specific admins remain Kerberoast/PtH/delegation-exposed while the org believes Protected Users covers its Tier-0 — an easily-overlooked gap that leaves the highest-value accounts unhardened.".into()),
-            remediation: "Add every Tier-0 account to Protected Users after validating compatibility (no RC4-only services, no required delegation).".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -837,7 +838,7 @@ impl Check for ForeignPrincipalInPrivGroup {
             evidence,
             detail: "A principal from a trusted forest/domain (ForeignSecurityPrincipal) holds direct membership in a Tier-0 or operator group, extending privileged access across the trust boundary.".into(),
             impact: Some("Whoever controls that external account has privileged rights in this domain. Compromise or abuse in the trusted forest becomes compromise here, across a boundary most audits don't cross.".into()),
-            remediation: "Review every ForeignSecurityPrincipal in privileged groups; remove unless the cross-forest grant is explicitly required and the source forest is equally trusted.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -896,7 +897,7 @@ impl Check for ComputerInPrivGroup {
             evidence,
             detail: "A machine account is a direct member of a Tier-0 group. Anyone who controls that machine (local SYSTEM, or an RBCD/coercion path to its TGT) inherits Domain Admin.".into(),
             impact: Some("Compromising the machine — or coercing/relaying its computer-account authentication — yields Tier-0. Attackers also add a controlled machine account here for stealthy, reboot-surviving persistence.".into()),
-            remediation: "Remove computer accounts from Tier-0 groups; grant the needed rights to a dedicated, monitored service account or via a resource-specific delegation instead.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -952,7 +953,7 @@ impl Check for GpoCreatorOwners {
             evidence,
             detail: "Accounts other than the built-in Administrator are members of Group Policy Creator Owners and can create new GPOs. If any OU or site delegates GP-link rights, a created GPO becomes code execution on the machines it targets.".into(),
             impact: Some("A member creates a malicious GPO; wherever they (or an accomplice) can link it, it runs as SYSTEM on every affected machine — a common lateral-movement and privilege-escalation path.".into()),
-            remediation: "Remove non-administrative accounts from Group Policy Creator Owners; grant GPO authoring through a controlled, audited process.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -1049,7 +1050,7 @@ impl Check for ConstrainedToDc {
             evidence,
             detail: "The account is configured for constrained delegation to a service running on a domain controller. Whoever controls it can S4U2Proxy as any user (including a Domain Admin) to that DC service.".into(),
             impact: Some("Compromise of this account yields impersonation of any principal to the DC — e.g. an LDAP/CIFS/HOST ticket as a Domain Admin, enabling DCSync and full domain takeover. This is the worst form of constrained delegation.".into()),
-            remediation: "Remove the DC SPNs from msDS-AllowedToDelegateTo; never delegate to Tier-0 services. If the account must delegate, scope it to a specific non-Tier-0 service and mark Tier-0 accounts 'sensitive, cannot be delegated'.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }

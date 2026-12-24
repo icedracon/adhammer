@@ -15,6 +15,7 @@
 
 use super::Check;
 use crate::util::is_broad;
+use adhammer_core::check_meta::remediation;
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
 use adhammer_core::sid::Sid;
 use adhammer_core::snapshot::Snapshot;
@@ -86,7 +87,7 @@ impl Check for SccmPrivilege {
                     "broad principal holds a dangerous ACE on the System Management container".to_string(),
                 )],
                 impact: Some("Rogue Management Point / site data pushed to clients leads to SCCM client takeover and site-server compromise (Tier-0).".into()),
-                remediation: "Restrict Write/WriteDacl/WriteOwner on CN=System Management to the SCCM site-server machine accounts and Tier-0; remove broad principals.".into(),
+                remediation: remediation("P-SccmContainerWritable").into(),
                 weight_bonus: 0,
                 exchange: Vec::new(),
             });
@@ -106,7 +107,7 @@ impl Check for SccmPrivilege {
                 format!("System Management container present; {mps} mSSMSManagementPoint object(s)"),
             )],
             impact: Some("An attacker who reaches an SCCM site server, or recovers the Network Access Account, can push code to every managed host.".into()),
-            remediation: "Tier-0 the site servers; use an enhanced-HTTP / PKI client-auth site (not the legacy NAA); monitor the System Management container ACL.".into(),
+            remediation: remediation("P-SccmDeployed").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
         });

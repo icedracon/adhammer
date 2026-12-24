@@ -8,6 +8,10 @@ All notable changes to ADhammer are documented here. Format loosely follows
 ### Fixed
 - Check notes in the HTML/JSON reports: the badSuccessor note printed a CVE number that does not exist (now CVE-2025-53779), and one note printed a sample account name and password (removed).
 - The same notes were read against each check's code. Notes that described a different test than the one that runs are corrected (for example `A-CleartextSecret`, `P-BroadInTier0`, `P-Rbcd`), and fix steps now start with what to check and are in an order that does not stop a service or lock anyone out. Tests reject malformed CVE numbers and lab account names in these texts.
+- `P-DcsyncPath` did not look at rights on the domain object itself, which is where DCSync is granted: an account with GenericAll, WriteDACL, WriteOwner, ownership, all extended rights or `Replicating Directory Changes All` there was not reported. It is now. Default holders (SYSTEM, the built-in administrators, domain controllers and, in a child domain, the forest root's Enterprise Admins) are not listed. Expect new findings on domains with a directory-sync account or Exchange. `attack dcshadow` now lists the principals that hold `Replicating Directory Changes All` directly.
+- Control paths no longer count inherit-only ACEs, which apply to child objects and not to the object that carries them, and no longer list SYSTEM or the forest root's Enterprise Admins as attackers.
+- Findings now print the same reviewed fix steps as the check notes. The older texts could stop a service when followed word for word, for example "Empty these groups" or a reset of the domain object's permissions to a template meant for administrators. The steps for AD CS, CA, policy and probe findings are rewritten in a safe order, and `enum esc-registry` prints them. Tests fail if a rule brings its own text.
+- `A-AdminSdExclusion` printed the impact of the anonymous LDAP finding.
 
 ## [1.7.2] — 2026-12-23 — honest CLI-method counts + clap-introspecting drift guard; single-pass multi-source control-path Dijkstra
 

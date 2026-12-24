@@ -979,7 +979,7 @@ fn laps_finding() -> Finding {
         evidence: Vec::new(),
         detail: "A LAPS-managed local administrator password was readable with the current identity — instant local admin, reusable for lateral movement.".into(),
         impact: None,
-        remediation: "Restrict read access to ms-Mcs-AdmPwd / msLAPS-Password to tier-appropriate admins; deploy encrypted (DPAPI-NG) LAPS.".into(),
+        remediation: adhammer_core::check_meta::remediation("X-LapsRead").into(),
         weight_bonus: 0,
         exchange: Vec::new(),
     }
@@ -998,7 +998,7 @@ fn esc8_finding() -> Finding {
         evidence: Vec::new(),
         detail: "A CA exposes HTTP web enrollment with NTLM over cleartext — a coerced machine's NTLM can be relayed to it for a cert, then PKINIT for that machine's TGT.".into(),
         impact: None,
-        remediation: "Disable HTTP web enrollment or require HTTPS + Extended Protection (EPA); enforce SMB/LDAP signing to blunt the relay.".into(),
+        remediation: adhammer_core::check_meta::remediation("X-Esc8").into(),
         weight_bonus: 0,
         exchange: Vec::new(),
     }
@@ -1017,7 +1017,7 @@ fn posture_finding() -> Finding {
         evidence: Vec::new(),
         detail: "The DC does not fully enforce LDAP signing / channel binding, and/or the Print Spooler is reachable — the exact preconditions for NTLM relay + coercion (PetitPotam/PrinterBug -> relay -> ADCS/LDAP).".into(),
         impact: None,
-        remediation: "Require LDAP signing and enforce LDAP channel binding (EPA) on every DC; disable the Print Spooler service on DCs.".into(),
+        remediation: adhammer_core::check_meta::remediation("X-Posture").into(),
         weight_bonus: 0,
         exchange: Vec::new(),
     }

@@ -8,6 +8,7 @@
 //! re-run the ACL walk. The two produce complementary outputs and both feed
 //! the same `Finding` sink.
 
+use adhammer_core::check_meta::remediation;
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
 use adhammer_core::Finding;
 use ms_crtd::{detect_esc, CertTemplate, EscFinding};
@@ -90,9 +91,7 @@ fn to_finding(f: &EscFinding) -> Finding {
                  for an arbitrary UPN and authenticate as that principal.",
             ),
             impact: Some("Attacker requests a cert from this template with SAN=Administrator@corp.local, then PKINITs the resulting cert to get an Administrator TGT. Full domain compromise from any authenticated user, no password crack required.".into()),
-            remediation: "Remove CT_FLAG_ENROLLEE_SUPPLIES_SUBJECT/SAN, require manager approval, \
-                          or restrict enrollment to a trusted group."
-                .into(),
+            remediation: remediation("A-Esc1-ms-crtd").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
             evidence: evidence_for(f),
@@ -108,7 +107,7 @@ fn to_finding(f: &EscFinding) -> Finding {
                      domain authentication."
                 .into(),
             impact: Some("Attacker enrolls a cert whose Any-Purpose EKU covers Client-Auth, then PKINITs it. Same outcome as ESC1: DA TGT from any low-priv account.".into()),
-            remediation: "Constrain EKU set; require approval; restrict enrollment.".into(),
+            remediation: remediation("A-Esc2-ms-crtd").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
             evidence: evidence_for(f),
@@ -124,9 +123,7 @@ fn to_finding(f: &EscFinding) -> Finding {
                      behalf of arbitrary principals."
                 .into(),
             impact: Some("Attacker enrolls an Enrollment-Agent cert, then uses it to request a Client-Auth cert on behalf of any target user (e.g. Administrator) and PKINITs the result.".into()),
-            remediation: "Restrict enrollment-agent templates to a dedicated group; require \
-                          approval; scope with application policies."
-                .into(),
+            remediation: remediation("A-Esc3-ms-crtd").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
             evidence: evidence_for(f),
@@ -151,9 +148,7 @@ fn to_finding(f: &EscFinding) -> Finding {
                  becomes SAN-injectable regardless of its own name-flag."
             ),
             impact: Some("The CA-wide flag forces every published template to honor caller-supplied SAN, effectively ESC1 on every enrollable template on this CA regardless of per-template config.".into()),
-            remediation: "Clear EDITF_ATTRIBUTESUBJECTALTNAME2 on the CA (certutil -setreg \
-                          policy\\EditFlags -EDITF_ATTRIBUTESUBJECTALTNAME2) and restart the CA."
-                .into(),
+            remediation: remediation("A-Esc6-ms-crtd").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
             evidence: evidence_for(f),
@@ -169,8 +164,7 @@ fn to_finding(f: &EscFinding) -> Finding {
                      mapping opens UPN-alias impersonation."
                 .into(),
             impact: Some("Cert issued without the SID security extension pairs with any weak altSecurityIdentities mapping (ESC14) or works against pre-KB5014754 DCs to impersonate the target account.".into()),
-            remediation:
-                "Clear the flag; enforce Full strong certificate mapping on DCs (KB5014754).".into(),
+            remediation: remediation("A-Esc9-ms-crtd").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
             evidence: evidence_for(f),
@@ -191,8 +185,7 @@ fn to_finding(f: &EscFinding) -> Finding {
                 policy_oids.len()
             ),
             impact: Some("Attacker enrolls the template, holds a cert whose issuance-policy OID grants membership in the linked (privileged) group at PKINIT time, obtaining a TGT that carries that group's rights.".into()),
-            remediation: "Audit msPKI-Certificate-Policy OID→group links; restrict enrollment."
-                .into(),
+            remediation: remediation("A-Esc13-ms-crtd").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
             evidence: evidence_for(f),
@@ -208,9 +201,7 @@ fn to_finding(f: &EscFinding) -> Finding {
                      application policies into the CSR."
                 .into(),
             impact: Some("CVE-2024-49019 exploitation: attacker enrolls a v1 template requesting Client-Auth in the application policies, receives a cert usable for PKINIT, gets a TGT as any target account.".into()),
-            remediation: "Upgrade v1 templates to v2+, require approval, apply CVE-2024-49019 \
-                          patch."
-                .into(),
+            remediation: remediation("A-Esc15-ms-crtd").into(),
             weight_bonus: 0,
             exchange: Vec::new(),
             evidence: evidence_for(f),

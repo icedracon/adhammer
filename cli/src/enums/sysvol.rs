@@ -326,8 +326,8 @@ fn emit(a: &SysvolArgs, r: &SysvolReport) -> Result<()> {
             );
         }
         println!(
-            "  ** remediation: GPP passwords are decryptable by anyone (public MS key). Remove \
-             cpassword from SYSVOL and rotate the affected accounts."
+            "  ** remediation: GPP passwords are decryptable by anyone (public MS key). {}",
+            adhammer_core::check_meta::remediation("A-GppPassword")
         );
     }
     if !r.notes.is_empty() {

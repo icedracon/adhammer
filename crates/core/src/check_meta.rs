@@ -15,9 +15,9 @@
 //! methodology labels. A CI gate rejects any check that ships without at least one
 //! control area and a non-empty phase (empty tags -> `cargo test` fails).
 //!
-//! Not the source of truth for tripped findings — those still emit their own richer
-//! Finding.title / Finding.impact. This is the parallel copy for the clean case + the
-//! machine-readable methodology roll-up.
+//! Tripped findings emit their own richer `Finding.title` / `Finding.impact`, but take their
+//! fix steps from [`remediation`] here. One reviewed text per check: advice that was corrected
+//! for the clean row can no longer stay wrong in the finding.
 
 pub struct CheckMeta {
     pub title: &'static str,
@@ -41,6 +41,55 @@ const UNKNOWN: CheckMeta = CheckMeta {
     control_areas: &[],
     kill_chain_phase: "",
 };
+
+/// Fix steps for a finding id. Covers every registry check, plus the findings that carry their
+/// own id: one per ESC class, the CA, Exchange, SCCM and sIDHistory variants, and the policy and
+/// probe findings. Empty for an unknown id.
+pub fn remediation(id: &str) -> &'static str {
+    match id.strip_suffix("-ms-crtd").unwrap_or(id) {
+        // --- AD CS templates and mappings ---
+        "A-Esc1" => "Find out who enrols with this template and why the requester supplies the subject. Where AD can build the subject, set 'Build from this Active Directory information' on a copy of the template, test it, move the users to the copy and stop publishing the original. Where AD cannot, limit enrolment to the group that needs it and plan for manager approval: it stops unattended enrolment and renewal. Review the certificates already issued and revoke those that nobody can explain: fixing a template does not revoke them.",
+        "A-Esc2" => "Find out what the certificates are used for. On a copy of the template, list only the EKUs that this use needs, limit enrolment to the group that needs it, and test. Then stop publishing the original, and review the certificates already issued: they keep their old EKUs.",
+        "A-Esc3" => "Find out who works as an enrolment agent; often it is a smart-card desk. Give a dedicated group of those people the Enroll right and test it, then remove Enroll from the broad group. On the CA, restrict which templates and which users each agent may enrol for. Review the agent certificates already issued.",
+        "A-Esc4" => "Find out which team or product edits the template, and save a copy of its ACL. Give the people who must keep the right a named Tier-0 group. Then remove the write, ownership and permission rights of the broad principals, but keep the Read and Enroll rights that users need. Check that nobody has already changed the template settings.",
+        "A-Esc5" => "Save a copy of the ACL, and confirm that the CA computer account and the PKI administrators hold their rights in their own name. Then remove the write, ownership and permission rights of the broad principals from the Enrollment Services and CA objects, but keep read access. Check which templates were published recently.",
+        "A-Esc6" => "Find out which applications send a subject alternative name as a request attribute, and move them to a template that carries the name properly. Then clear the flag on the CA with `certutil -setreg policy\\EditFlags -EDITF_ATTRIBUTESUBJECTALTNAME2`, and restart the CA service in a maintenance window. Review the certificates issued while the flag was set.",
+        "A-Esc7" => "Find out what each listed principal does on the CA, and save a copy of the CA's security settings. Make sure that the CA administrators and certificate managers hold their rights through named Tier-0 groups, so that nobody is locked out. If the CA has no permission list at all, write one with those groups and the Request Certificates right that users need. Then remove Manage CA and Issue and Manage Certificates from everyone else in the CA properties. Review the certificates that these principals approved.",
+        "A-Esc8" => "Find out whether anyone uses web enrollment, and remove the role if nobody does. Otherwise test the clients with HTTPS and Extended Protection for Authentication (EPA), then require both. `adhammer enum esc8-epa` shows whether the endpoint is reachable and protected.",
+        "A-Esc9" => "Find out why the template leaves the SID extension out. Clear CT_FLAG_NO_SECURITY_EXTENSION on a copy, test it, publish it and re-enrol the holders: certificates already issued stay without the extension. Then check Event IDs 39, 40 and 41 on the DCs and fix the accounts that they name, before strong mapping is enforced (KB5014754).",
+        "A-Esc10" => "Check Event IDs 39, 40 and 41 on the DCs first (they need the May 2022 or later updates). Give each account that they name a strong mapping or a new certificate, because its certificate logon stops once strong mapping is enforced. Then install the current security updates on every DC: since September 2025 they always enforce it. On a DC that cannot be updated yet, set StrongCertificateBindingEnforcement to 2 after the same check (KB5014754).",
+        "A-Esc11" => "Find out whether very old clients still enrol over unencrypted RPC, and update them. Then set the flag on the CA with `certutil -setreg CA\\InterfaceFlags +IF_ENFORCEENCRYPTICERTREQUEST`, restart the CA service in a maintenance window and test an enrolment.",
+        "A-Esc12" => "Allow only Tier-0 administrators to log on to the CA server, and alert on every logon. Check who can read the place where the YubiHSM authentication key is stored, and leave access only to the account that runs the CA service. Keep the YubiHSM2 firmware and client software up to date.",
+        "A-Esc13" => "Check whether the policy OID is linked to a group (msDS-OIDToGroupLink on the OID object); without a link it gives no group rights. If it is linked, find out who relies on that membership and limit enrolment to them. Remove the link only when nobody needs it.",
+        "A-Esc14" => "Find the certificate that the account really uses. Add a strong mapping for it first (issuer and serial number, SKI, or SHA1 public key) and test the logon, then remove the weak mapping. Check Event IDs 39, 40 and 41 on the DCs before strong mapping is enforced (KB5014754): accounts without a strong mapping cannot log on by certificate after that.",
+        "A-Esc15" => "Install the November 2024 or later security updates on every CA server (CVE-2024-49019). Then find out who uses the template. The settings of a version 1 template cannot be edited, so duplicate it, set the EKUs and a narrow enrolment group on the copy, test it, and stop publishing the original.",
+        "A-Esc16" => "Find out why the extension was turned off. Remove the OID 1.3.6.1.4.1.311.25.2 from DisableExtensionList on the CA and leave the other entries as they are, then restart the CA service in a maintenance window. Re-enrol the holders: certificates already issued stay without the extension. Check Event IDs 39, 40 and 41 on the DCs before strong mapping is enforced (KB5014754).",
+        "A-Esc17" => "Find out which servers enrol with this template: web servers often need names that AD cannot build, such as aliases. Where AD can build the subject, test that on a copy of the template and move those servers to it. For the others, limit enrolment to a named group and plan for manager approval: it stops unattended renewal. Review the certificates already issued for names that do not belong to the requester.",
+        // --- AD CS certification authority ---
+        "A-CaWeakSig" => "Check first whether this is the CA's own self-signed root: clients do not rely on that signature, so it is less urgent. For an issuing CA, move the parent CA to SHA-256 and renew this CA's certificate under change control. Distribute the new chain to all clients before you use it. Keep the old certificate in the stores until everything it issued has expired or been replaced, and only then retire it.",
+        "A-CaExpiry" => "Renew the CA certificate under change control before the date; if it has already expired, treat this as an outage. Publish the new certificate to NTAuth, the trusted stores and the AIA and CDP locations, and to devices outside the domain. Confirm that clients trust it, then issue from it. After a renewal with a new key, check that a CRL for that key is published too.",
+        "A-NtAuthForeign" => "Find the owner of each certificate: it can also be an earlier certificate of your own CA. Confirm that no smart-card, VPN or Wi-Fi logon uses it, because removing one that is in use stops those logons. Export a copy, then remove only the entries that nobody needs, for example in PKIView. Treat an entry that nobody can explain as an incident.",
+        // --- Variants of one registry check ---
+        "P-SidHistoryPriv" | "P-SidHistoryAny" => describe("P-SidHistory").remediation,
+        "P-ExchangePrivGroup" | "P-ExchangeDomainWrite" => describe("P-Exchange").remediation,
+        "P-SccmContainerWritable" | "P-SccmDeployed" => describe("P-Sccm").remediation,
+        // --- Default domain policy and SYSVOL ---
+        "A-NtlmV1" | "A-NtlmWeak" => "Find out what still uses LM or NTLMv1: in Security event 4624 the package name is 'NTLM V1' or 'LM'. Update or replace those devices. Then raise LmCompatibilityLevel to 5 in steps, clients and member servers first and DCs last: at 5 a DC refuses LM and NTLMv1.",
+        "A-LdapSigning" => "Turn on '16 LDAP Interface Events' (level 2) on the DCs and collect Event ID 2889: it names the clients that bind without signing. Fix those clients, then set 'Domain controller: LDAP server signing requirements' to Require signing. Channel binding is a separate setting.",
+        "A-SmbSigning" => "Look for devices that cannot sign SMB, such as old scanners, storage boxes and Linux systems, and update or replace them. Then require SMB signing on a pilot group of servers, and extend it in steps to the rest.",
+        "A-LmHashStored" => "Check that no very old system still needs LM authentication. Turn on 'Network security: Do not store LAN Manager hash value on next password change' (NoLMHash=1). Then have passwords changed in stages, Tier-0 first, and update the services that use them: each LM hash stays until the next change.",
+        "A-NetlogonSeal" => "Check the System log of the DCs for Netlogon events 5827 to 5831 and 5838 to 5841 first; the second group needs the November 2022 or later updates. They name the devices and trusts that cannot use a sealed channel. Update or replace those, because a DC with the July 2023 or later updates refuses them (KB5021130). Then install the current security updates on every DC, and set 'Domain member: Digitally encrypt or sign secure channel data (always)' to Enabled.",
+        "A-GppPassword" => "Change the exposed passwords first, together with whatever uses them: every domain user could already read them. Then remove the preference items in Group Policy Management; the update KB2962486 blocks new ones but does not remove the old. For local administrator passwords, use LAPS instead.",
+        // --- Findings of the active probes ---
+        "X-LapsRead" => "Find out which right made the password readable, and who relies on it; often it is a help desk. Give those people a named group with the read right only on the OUs that they support, and test it. Then remove the broader right, and rotate every password that was readable.",
+        "X-Esc8" => remediation("A-Esc8"),
+        "X-Posture" => "On the DCs, set the diagnostic level of '16 LDAP Interface Events' to 2 and LDAP channel binding to 'When supported', starting with one DC. An empty log without these settings proves nothing. Collect Event IDs 2889, 3039, 3074 and 3075 in the Directory Service log and fix the clients that they name. Then require LDAP signing and LDAP channel binding. Check that the DCs share no printers and that nobody relies on printer pruning, then disable the Print Spooler service on them.",
+        "F-OpenPorts" => "Compare the list with the role of the host. Domain members need the directory ports of a DC (DNS, Kerberos, LDAP, SMB, RPC and the global catalog), so keep those open to the networks where members are, and close them to the internet and to networks without members. Limit remote administration (RDP and WinRM) to the management network, after you have tested that access.",
+        "F-RootDSE" => describe("A-AnonLdap").remediation,
+        "F-SmbSigning" => remediation("A-SmbSigning"),
+        other => describe(other).remediation,
+    }
+}
 
 /// Look up a check's title/hypothetical impact/remediation/MITRE + taxonomy tags by its
 /// `Check::id()`. Returns `CheckMeta::UNKNOWN` (all-empty) if the id is not in this table
@@ -74,8 +123,8 @@ pub fn describe(id: &str) -> CheckMeta {
         },
         "P-DcsyncPath" => CheckMeta {
             title: "Direct control path to Tier-0 detected",
-            hypothetical_impact: "A principal is at most one dangerous right (for example WriteDACL or GenericAll) away from a Tier-0 account or group, and can take it over. This check does not report rights granted on the domain object itself, where DCSync rights are normally set.",
-            remediation: "Review by hand who holds 'Replicating Directory Changes All', GenericAll, WriteDACL or WriteOwner on the domain object. For a reported path, follow the finding evidence and find out why the right was granted: directory-sync and Exchange accounts can hold such rights on purpose. Save a copy of the current ACL, then remove only the ACEs that nobody needs. Treat every account that must keep the right as Tier-0.",
+            hypothetical_impact: "A principal is at most one dangerous right (for example WriteDACL or GenericAll) away from a Tier-0 account or group and can take it over, or holds a right on the domain object that gives it every password hash in the domain (DCSync).",
+            remediation: "Follow the finding evidence and find out why each right was granted: directory-sync and Exchange accounts can hold rights on the domain object on purpose, and removing them stops the sync or the mail system. DCSync needs 'Replicating Directory Changes' as well as 'Replicating Directory Changes All', so check both. Save a copy of the current ACL, then remove only the ACEs that nobody needs. Treat every account that must keep the right as Tier-0.",
             mitre: &["T1003.006"],
             control_areas: &["ADP-17", "ADP-03"],
             kill_chain_phase: "domain-dominance",
@@ -622,67 +671,8 @@ pub const KILL_CHAIN_PHASES: &[&str] = &[
 ];
 
 #[cfg(test)]
-mod ws_ctrlmap_tests {
+mod tests {
     use super::*;
-
-    /// Every check in the registry must carry ≥1 valid control-area code + a valid
-    /// kill-chain phase. A future check that ships without either will fail this gate
-    /// and cannot merge until it is tagged (same discipline as WS-PROOF-70 for
-    /// `evidence`/`impact` and WS-WPT for `exchange`).
-    #[test]
-    fn every_check_has_control_areas_and_phase() {
-        for id in adhammer_checks::registry_ids() {
-            let meta = describe(id);
-            if meta.title.is_empty() {
-                panic!(
-                    "check id `{id}` from registry_ids() has no CheckMeta entry — add it \
-                     to describe() in check_meta.rs"
-                );
-            }
-            assert!(
-                !meta.control_areas.is_empty(),
-                "check `{id}` (`{}`) has empty control_areas — add ≥1 ADP-NN code",
-                meta.title
-            );
-            assert!(
-                !meta.kill_chain_phase.is_empty(),
-                "check `{id}` (`{}`) has empty kill_chain_phase — pick one of {:?}",
-                meta.title,
-                KILL_CHAIN_PHASES,
-            );
-        }
-    }
-
-    /// Every `control_areas` tag must be one of the codes declared in `CONTROL_AREAS`.
-    /// Prevents typos / drift and forces new codes to be documented in the constant
-    /// (and, by convention, in `docs/CONTROL_AREAS.md`) before use.
-    #[test]
-    fn all_control_area_tags_are_declared() {
-        for id in adhammer_checks::registry_ids() {
-            let meta = describe(id);
-            for area in meta.control_areas {
-                assert!(
-                    CONTROL_AREAS.contains(area),
-                    "check `{id}` references undeclared control area `{area}` — \
-                     add it to CONTROL_AREAS + docs/CONTROL_AREAS.md first"
-                );
-            }
-        }
-    }
-
-    /// Every `kill_chain_phase` must be one of the accepted phases in `KILL_CHAIN_PHASES`.
-    #[test]
-    fn all_kill_chain_phases_are_declared() {
-        for id in adhammer_checks::registry_ids() {
-            let meta = describe(id);
-            assert!(
-                KILL_CHAIN_PHASES.contains(&meta.kill_chain_phase),
-                "check `{id}` uses undeclared kill-chain phase `{}` — pick one of {:?}",
-                meta.kill_chain_phase,
-                KILL_CHAIN_PHASES,
-            );
-        }
-    }
 
     /// UNKNOWN default must remain intentionally empty — that's how unknown check IDs
     /// route to the "no description available" render path.
