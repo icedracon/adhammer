@@ -7,10 +7,9 @@ tool's own attack surface, not the AD attacks it implements.
 
 ## Reporting a vulnerability
 
-Report privately to **security@icedracon.dev** with the subject prefix
-`[adhammer-vuln]`. If you prefer, use GitHub's private-vulnerability-
-reporting flow at
-<https://github.com/icedracon/adhammer/security/advisories/new>.
+Report privately through GitHub's private vulnerability reporting:
+<https://github.com/icedracon/adhammer/security/advisories/new>. Please do
+not open a public issue for a vulnerability.
 
 **Please include:**
 
