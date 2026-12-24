@@ -15,12 +15,13 @@ if(root.classList.contains('intro')){
 }
 
 const dim=document.createElementNS('http://www.w3.org/2000/svg','path');dim.id='dim';dim.setAttribute('fill-rule','evenodd');$('.gates').prepend(dim)
-const label=d=>'s' in d?`<span class="hot">Open. ${d.s} finding</span>`:'<span>Closed. No finding in this sample</span>'
+const W={Critical:1,High:.62,Medium:.38,Low:.2}
+const label=d=>'s' in d?`<span class="hot st"><i class="slot" style="--o:${W[d.s]}"></i>Open. ${d.s} finding</span>`:'<span class="st"><i class="slot" style="--o:0"></i>Closed. No finding in this sample</span>'
 function show(i){
   const d=D[i],r=doors[i].getBoundingClientRect(),h=hero.getBoundingClientRect()
   tip.innerHTML=`<b>${esc(d.p||d.q)}</b>${label(d)}`;const g=doors[i].querySelector('polygon').getAttribute('points');dim.setAttribute('d','M0 0H1000V625H0ZM'+g.replaceAll(' ','L')+'Z');dim.classList.add('on')
   const x=Math.min(Math.max(r.left+r.width/2-tip.offsetWidth/2,12),h.width-tip.offsetWidth-12)-h.left,y=r.top-h.top-tip.offsetHeight-10
-  tip.style.translate=`${x}px ${i<13?r.bottom-h.top+12:y}px`;tip.classList.add('on')
+  tip.style.translate=`${x}px ${i<13?r.bottom-h.top+12:y}px`;tip.classList.toggle('under',i<13);tip.classList.add('on')
 }
 const hide=()=>{tip.classList.remove('on');dim.classList.remove('on')}
 const warm=new Set;const preload=i=>{if(!warm.has(i)){warm.add(i);const m=new Image;m.src=near(i)}}
@@ -42,10 +43,19 @@ $('.gates').addEventListener('keydown',e=>{
   if(k>=0){e.preventDefault();rove(k)}
 })
 
-let now=-1,from=null
+let now=-1,aim=-1,turn=0,from=null;const cells=[...document.querySelectorAll('.map polygon')]
+const OPEN=D.map((d,i)=>'s' in d?i:-1).filter(i=>i>=0),pips=[...document.querySelectorAll('.pips i')],seen=new Set
+try{JSON.parse(sessionStorage.gates||'[]').forEach(i=>OPEN.includes(i)&&seen.add(i))}catch{}
+function mark(i){
+  if('s' in D[i]){seen.add(i);try{sessionStorage.gates=JSON.stringify([...seen])}catch{}}
+  const all=seen.size===OPEN.length,go=$('#g-more');pips.forEach((e,k)=>{e.classList.toggle('lit',seen.has(OPEN[k]));e.classList.toggle('here',OPEN[k]===i)})
+  $('#g-seen').textContent=all?'You have opened all 14 findings.':`${seen.size} of 14 findings opened`
+  go.href=all?'#run':'guide.html#check-'+D[ahead(i)].id;go.querySelector('.t').textContent=all?'Run your own audit':'Next finding'
+}
+const ahead=i=>{const n=[...OPEN.filter(k=>k>i),...OPEN.filter(k=>k<=i)];return n.find(k=>!seen.has(k))??n[0]}
 function fill(i){
-  now=i;const d=D[i],row=(t,v)=>`<dt>${t}</dt><dd>${v}</dd>`,s=$('#g-state')
-  $('#g-img').src=near(i);s.className='s' in d?'tag hot':'tag'
+  now=aim=i;cells.forEach((c,k)=>c.classList.toggle('now',k===i));const d=D[i],row=(t,v)=>`<dt>${t}</dt><dd>${v}</dd>`,s=$('#g-state')
+  if(!$('#g-img').src.endsWith(near(i)))$('#g-img').src=near(i);s.className='s' in d?'tag hot':'tag'
   s.textContent=`Gate ${String(i+1).padStart(2,'0')}. `+('s' in d?`Open. ${d.s} finding in the sample.`:'Closed. No finding in this sample.')
   $('#g-title').textContent=d.p||d.q;$('#g-link').href='guide.html#check-'+d.id
   let h='s' in d?'':`<p class="note">${'That is not an all-clear. It means the sample report lists nothing here.'}</p>`,id=`<p class="gid"><span>${esc(d.t)}</span><code id="g-id">${d.id}</code></p>`;if(!('s' in d))h+=id
@@ -53,7 +63,16 @@ function fill(i){
   h+='<dl>'
   h+=row('What exactly it checks',esc(d.w))+row('s' in d?'Keep in mind':'Why it matters',esc(d.y))+row('s' in d?'Before you change it':'How to fix',esc(d.f))+row('How to verify',esc(d.v))
   if('s' in d)h+=row('In the second audit',d.r?'Still listed.':'No longer listed.')
-  $('#g-body').innerHTML=h+`</dl><p class="deep"><a href="${d.m[0]}">Read more: ${esc(d.m[1])}</a></p>`;$('.sheet').scrollTop=0;history.replaceState(null,'','#gate-'+d.id);preload((i+1)%61)
+  $('#g-body').innerHTML=h+`</dl><p class="deep"><a href="${d.m[0]}">Read more: ${esc(d.m[1])}</a></p>`;$('.sheet').scrollTop=0;mark(i);history.replaceState(null,'','#gate-'+d.id);preload((i+1)%61)
+}
+const rise=(n,y)=>[$('#g-state'),$('#g-title'),$('#g-body')].forEach((e,k)=>e.animate([{opacity:0,transform:`translateY(${y}px)`},{opacity:1,transform:'none'}],{duration:n,delay:k*45,easing:'cubic-bezier(.23,1,.32,1)',fill:'backwards'}))
+async function step(by,still,to){
+  const i=aim=to??(aim+by+61)%61,n=++turn,m=new Image;m.src=near(i);await wait(m.decode().catch(()=>{}),900)
+  if(n!==turn||!dlg.open)return
+  const old=$('#g-img');dlg.querySelectorAll('.was').forEach(e=>e.remove())
+  m.id='g-img';m.className='pic';m.alt='';m.style.animation='none';old.replaceWith(m)
+  if(motion&&!still){old.removeAttribute('id');old.className='pic was';old.style.animation='none';m.after(old);old.animate([{opacity:1},{opacity:0}],{duration:280,easing:'ease',fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove())}
+  fill(i);if(motion&&!still)rise(220,5)
 }
 const wait=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))])
 let busy=false
@@ -64,7 +83,7 @@ async function open(i,a){
     const b=box[i];stage.style.transformOrigin=`${(b.x+b.width/2)/10}% ${(b.y+b.height/2)/6.25}%`;stage.style.transform='scale(3.4)';root.classList.add('zoom')
     await Promise.all([new Promise(r=>setTimeout(r,400)),wait(ready,1200)])
   }else await wait(ready,500)
-  fill(i);dlg.showModal();$('#g-title').focus();busy=false
+  turn++;$('#g-img').style.animation='';fill(i);dlg.showModal();if(motion)rise(420,12);$('#g-title').focus();busy=false
 }
 document.addEventListener('click',e=>{
   const a=e.target.closest('a[data-gate]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return
@@ -76,8 +95,8 @@ dlg.addEventListener('close',()=>{
   const t=from&&stage.contains(from)?doors[now]:from;if(t&&stage.contains(t)){doors.forEach((x,k)=>x.setAttribute('tabindex',k===now?0:-1))}
   t?.focus({preventScroll:true});hide()
 })
-$('#g-close').onclick=()=>dlg.close();$('#g-next').onclick=()=>fill((now+1)%61);$('#g-prev').onclick=()=>fill((now+60)%61)
-dlg.addEventListener('keydown',e=>{if(e.key==='ArrowRight')fill((now+1)%61);if(e.key==='ArrowLeft')fill((now+60)%61)})
+$('#g-close').onclick=()=>dlg.close();$('#g-next').onclick=e=>step(1,!e.detail);$('#g-more').onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();if(seen.size===OPEN.length){from=null;dlg.close();$('#run').scrollIntoView()}else step(0,!e.detail,ahead(aim))};$('#g-prev').onclick=e=>step(-1,!e.detail)
+dlg.addEventListener('keydown',e=>{if(e.key==='ArrowRight')step(1,true);if(e.key==='ArrowLeft')step(-1,true)})
 const deep=()=>{const i=location.hash.startsWith('#gate-')?D.findIndex(d=>'#gate-'+d.id===location.hash):-1;if(i>=0&&!dlg.open)open(i,doors[i].closest('none'))}
 addEventListener('hashchange',deep);deep()
 
@@ -103,7 +122,17 @@ if(motion){
   const move=()=>{const r=sec.getBoundingClientRect();want=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));go()}
   addEventListener('scroll',move,{passive:true});addEventListener('resize',move);steps[0].classList.add('on');move()
 }
-document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{
-  try{await navigator.clipboard.writeText(b.previousElementSibling.textContent);b.textContent='Copied'}catch{b.textContent='Select and copy'}
-  setTimeout(()=>b.textContent='Copy',1600)
+if(motion)addEventListener('load',()=>{
+  const start=async()=>{
+    if(root.classList.contains('intro'))return setTimeout(start,300)
+    if(!window.relight)await new Promise(r=>{const e=document.createElement('script');e.src='relight.js';e.onload=e.onerror=r;document.head.append(e)})
+    const lamp=await window.relight?.($('.lamp'),$('.wall'),'assets/gates/relief.webp',innerWidth<901?{width:1100}:{width:1920,photo:2048});if(!lamp)return
+    let hand=false,x=0,y=0,t0=0,seen=true
+    const put=()=>{const r=stage.getBoundingClientRect();lamp.move((x-r.left)/r.width,(y-r.top)/r.height)}
+    new IntersectionObserver(e=>{seen=e[0].isIntersecting;if(!seen)lamp.off()}).observe(hero)
+    hero.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;hand=true;x=e.clientX;y=e.clientY;if(!root.classList.contains('zoom'))put()},{passive:true})
+    hero.addEventListener('pointerleave',()=>{if(hand)lamp.off()});view.addEventListener('scroll',()=>{if(hand)put()},{passive:true})
+    const walk=now=>{if(hand||!seen||dlg.open)return;t0||=now;const s=(now-t0)/1000,h=hero.clientHeight,w=hero.clientWidth;if(s>9)return lamp.off();x=w*(.5-.42*Math.cos(s*.75));y=h*(.56+.16*Math.sin(s*1.25));put();requestAnimationFrame(walk)}
+    requestAnimationFrame(walk);hero.addEventListener('pointerup',e=>{if(e.pointerType==='touch'){hand=false;t0=0;requestAnimationFrame(walk)}})
+  };start()
 })
