@@ -170,36 +170,6 @@ impl From<ControlPrimitive> for EdgeKind {
     }
 }
 
-#[cfg(test)]
-mod edge_tests {
-    use super::*;
-
-    /// The S2/S5 edge kinds each carry a name, impact, mitigation, and (for the walkable ones)
-    /// an `adhammer` command — so `scan` can plan and report them like every other hop.
-    #[test]
-    fn new_edges_are_fully_described() {
-        for e in [EdgeKind::HasSession, EdgeKind::Coercible, EdgeKind::AdminTo] {
-            assert!(!e.name().is_empty());
-            assert!(!e.impact().is_empty());
-            assert!(!e.mitigation().is_empty());
-        }
-        assert_eq!(EdgeKind::AdminTo.weight(), 0); // already admin — free hop
-        assert_eq!(EdgeKind::HasSession.weight(), 1);
-        assert!(EdgeKind::Coercible
-            .command("bob", "dc01")
-            .unwrap()
-            .starts_with("adhammer attack coerce"));
-        assert!(EdgeKind::AdminTo
-            .command("bob", "srv01")
-            .unwrap()
-            .contains("secretsdump --host srv01"));
-        assert!(EdgeKind::HasSession
-            .command("dc01", "admin")
-            .unwrap()
-            .contains("secretsdump --host dc01"));
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct Node {
     pub sid: Sid,
@@ -631,4 +601,34 @@ fn label_of(o: &AdObject) -> String {
     o.one("sAMAccountName")
         .map(String::from)
         .unwrap_or_else(|| o.dn.clone())
+}
+
+#[cfg(test)]
+mod edge_tests {
+    use super::*;
+
+    /// The S2/S5 edge kinds each carry a name, impact, mitigation, and (for the walkable ones)
+    /// an `adhammer` command — so `scan` can plan and report them like every other hop.
+    #[test]
+    fn new_edges_are_fully_described() {
+        for e in [EdgeKind::HasSession, EdgeKind::Coercible, EdgeKind::AdminTo] {
+            assert!(!e.name().is_empty());
+            assert!(!e.impact().is_empty());
+            assert!(!e.mitigation().is_empty());
+        }
+        assert_eq!(EdgeKind::AdminTo.weight(), 0); // already admin — free hop
+        assert_eq!(EdgeKind::HasSession.weight(), 1);
+        assert!(EdgeKind::Coercible
+            .command("bob", "dc01")
+            .unwrap()
+            .starts_with("adhammer attack coerce"));
+        assert!(EdgeKind::AdminTo
+            .command("bob", "srv01")
+            .unwrap()
+            .contains("secretsdump --host srv01"));
+        assert!(EdgeKind::HasSession
+            .command("dc01", "admin")
+            .unwrap()
+            .contains("secretsdump --host dc01"));
+    }
 }
