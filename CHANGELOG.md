@@ -5,6 +5,10 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+- Check notes in the HTML/JSON reports: the badSuccessor note printed a CVE number that does not exist (now CVE-2025-53779), and one note printed a sample account name and password (removed).
+- The same notes were read against each check's code. Notes that described a different test than the one that runs are corrected (for example `A-CleartextSecret`, `P-BroadInTier0`, `P-Rbcd`), and fix steps now start with what to check and are in an order that does not stop a service or lock anyone out. Tests reject malformed CVE numbers and lab account names in these texts.
+
 ## [1.7.2] — 2026-12-23 — honest CLI-method counts + clap-introspecting drift guard; single-pass multi-source control-path Dijkstra
 
 ### Fixed

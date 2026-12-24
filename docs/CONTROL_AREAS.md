@@ -191,7 +191,7 @@ persistence — old `krbtgt` hashes never expire until rotated twice.
 ### `ADP-29` — dMSA / BadSuccessor
 
 Server 2025's Delegated Managed Service Accounts and the `badSuccessor`
-inheritance abuse (CVE-2024-BadSuccessor).
+inheritance abuse (CVE-2025-53779).
 
 ### `ADP-30` — GPO Ownership / Creation Rights
 

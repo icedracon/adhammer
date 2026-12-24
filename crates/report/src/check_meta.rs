@@ -50,32 +50,32 @@ pub fn describe(id: &str) -> CheckMeta {
         // --- Privileged (P-*) ---
         "P-AsrepRoast" => CheckMeta {
             title: "Accounts do not require Kerberos pre-authentication",
-            hypothetical_impact: "Attackers can request an AS-REP for the account and offline-crack the encrypted timestamp. No credentials required to enumerate targets or run the attack.",
-            remediation: "Set DONT_REQ_PREAUTH=false on every account. If an app truly needs it, isolate the account and monitor Event ID 4768 with pre-auth type not equal to 2.",
+            hypothetical_impact: "Anyone who knows the account name can request an AS-REP for it without a password and crack the encrypted part offline. No domain credentials are needed.",
+            remediation: "Check whether an application needs this setting (usually an old non-Windows Kerberos client). Where none does, clear 'Do not require Kerberos preauthentication' (DONT_REQ_PREAUTH). If an account must keep it, give it a long random password and few rights, and alert on Event ID 4768 with pre-authentication type 0.",
             mitre: &["T1558.004"],
             control_areas: &["ADP-05"],
             kill_chain_phase: "initial-access",
         },
         "P-KerberoastAdmin" => CheckMeta {
             title: "Privileged accounts are Kerberoastable (SPN + adminCount=1)",
-            hypothetical_impact: "Any authenticated user can request a service ticket for the admin's SPN and offline-crack the account password with hashcat mode 13100/19700. Direct path to DA.",
-            remediation: "Remove SPNs from privileged accounts. If an SPN is required, use a gMSA. Ensure passwords are ≥25 random chars.",
+            hypothetical_impact: "Any authenticated user can request a service ticket for the admin's SPN and crack the account password offline. Often a direct path to DA.",
+            remediation: "Prepare a gMSA or a dedicated low-privilege account. In one maintenance window, switch the service to it and move the SPN there from the privileged account, then test Kerberos logons. Until then, set a random password of at least 25 characters and update the service at the same time.",
             mitre: &["T1558.003"],
             control_areas: &["ADP-05", "ADP-22"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-UnconstrainedDelegation" => CheckMeta {
             title: "Unconstrained delegation on non-DC principals",
-            hypothetical_impact: "If any account or service ticket is coerced to the target host, its TGT is cached and reusable for impersonation (Printer Bug / PetitPotam → TGT harvest → DA).",
-            remediation: "Set TRUSTED_FOR_DELEGATION=false on every non-DC. Migrate to constrained or RBCD with a specific service scope.",
+            hypothetical_impact: "A principal trusted for unconstrained delegation can receive the TGT of a user who connects to it over Kerberos. An attacker who controls it can coerce a DC or an admin to connect (Printer Bug / PetitPotam), take that TGT and act as that account → DA.",
+            remediation: "Find out which services on each host rely on delegation, and to which back ends. Set up constrained delegation or RBCD for exactly those services and test it, then clear TRUSTED_FOR_DELEGATION. Mark Tier-0 user accounts 'sensitive and cannot be delegated'.",
             mitre: &["T1550.002", "T1187"],
             control_areas: &["ADP-04", "ADP-15"],
             kill_chain_phase: "domain-dominance",
         },
         "P-DcsyncPath" => CheckMeta {
             title: "Direct control path to Tier-0 detected",
-            hypothetical_impact: "The graph shows a principal reaching a Tier-0 identity through inherited or explicit rights — DCSync/GetChangesAll to extract krbtgt hash for golden ticket forge.",
-            remediation: "Audit the ACE path in the finding evidence; remove the unscoped CONTROL_ACCESS ACE and grant specific extended rights instead.",
+            hypothetical_impact: "A principal is at most one dangerous right (for example WriteDACL or GenericAll) away from a Tier-0 account or group, and can take it over. This check does not report rights granted on the domain object itself, where DCSync rights are normally set.",
+            remediation: "Review by hand who holds 'Replicating Directory Changes All', GenericAll, WriteDACL or WriteOwner on the domain object. For a reported path, follow the finding evidence and find out why the right was granted: directory-sync and Exchange accounts can hold such rights on purpose. Save a copy of the current ACL, then remove only the ACEs that nobody needs. Treat every account that must keep the right as Tier-0.",
             mitre: &["T1003.006"],
             control_areas: &["ADP-17", "ADP-03"],
             kill_chain_phase: "domain-dominance",
@@ -83,159 +83,159 @@ pub fn describe(id: &str) -> CheckMeta {
         "P-ShadowCred" => CheckMeta {
             title: "Shadow Credentials path to Tier-0 detected",
             hypothetical_impact: "Principal can write msDS-KeyCredentialLink on a Tier-0 target → PKINIT with attacker's key pair → NTLM hash of Tier-0 identity.",
-            remediation: "Restrict msDS-KeyCredentialLink write ACEs. Enable AD CS PKINIT StrongCertificateBindingEnforcement to prevent the attack.",
+            remediation: "Find out which product was given write access to msDS-KeyCredentialLink (Windows Hello for Business and directory sync use it), then remove the ACE from every principal that does not need it. Audit changes to the attribute, and review the keys already present on Tier-0 accounts.",
             mitre: &["T1556.007"],
             control_areas: &["ADP-18", "ADP-22"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-SensitiveGroups" => CheckMeta {
             title: "Populated sensitive / Tier-0-equivalent groups",
-            hypothetical_impact: "Groups like Backup Operators, Server Operators, Print Operators, Cert Publishers hold rights that let members compromise the DC or CA — path to DA even if not directly in Domain Admins.",
-            remediation: "Empty these groups by default. Grant equivalent rights via delegated OU permissions or narrower groups.",
+            hypothetical_impact: "Account, Backup, Server and Print Operators and DnsAdmins hold rights that can be turned into control of a DC, and Schema Admins can change the schema of the whole forest. A member can be a path to DA even when not in Domain Admins.",
+            remediation: "For each member, find out what uses the membership: backup jobs, print servers and DNS administration often depend on it. Give those uses a narrower delegated right and test them, then remove the member. Keep Schema Admins empty between planned schema changes.",
             mitre: &["T1098.007"],
             control_areas: &["ADP-23"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-GmsaRead" => CheckMeta {
             title: "gMSA readable by broad principals",
-            hypothetical_impact: "Any listed principal can read the gMSA's managed password (msDS-ManagedPassword) via LDAPS and derive the NT hash for pass-the-hash.",
-            remediation: "Restrict PrincipalsAllowedToRetrieveManagedPassword to only the services that actually need the password — usually a dedicated computer or gMSA group.",
+            hypothetical_impact: "Accounts covered by the listed principal may read the gMSA's managed password (msDS-ManagedPassword) over LDAP, derive its keys and act as the service.",
+            remediation: "Write down the current value of PrincipalsAllowedToRetrieveManagedPassword. List the hosts that run services under the gMSA, put their computer accounts in one dedicated group, and restart the hosts so that they pick up the membership. Set-ADServiceAccount replaces the whole list, so first set it to the current principals plus the new group. In a maintenance window, set it again without the broad principal and run Test-ADServiceAccount on each host (earlier, the broad grant alone makes the test pass). If a host fails, put the old value back.",
             mitre: &["T1552.001"],
             control_areas: &["ADP-06"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-SidHistory" | "P-SidHistoryAny" | "P-SidHistoryPriv" => CheckMeta {
             title: "SIDHistory populated on account",
-            hypothetical_impact: "SIDHistory grants effective rights from another domain. If SID Filtering is off between trusts, a forest-external attacker can inject Tier-0 SIDs to impersonate DA.",
-            remediation: "Clear SIDHistory after migration completes. Enable SID Filtering on all external trusts.",
+            hypothetical_impact: "sIDHistory adds extra SIDs to the account's token, so the account can hold rights that its group membership does not show. If the entry is a privileged SID, the account can have that privilege.",
+            remediation: "Treat a privileged SID that nobody can explain as an incident. Otherwise find the resources whose ACLs still use the old SIDs, give access to the new accounts and test it, then clear sIDHistory.",
             mitre: &["T1134.005"],
             control_areas: &["ADP-25", "ADP-22"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-Rbcd" => CheckMeta {
-            title: "Resource-Based Constrained Delegation writeable",
-            hypothetical_impact: "Any principal with WriteProperty on msDS-AllowedToActOnBehalfOfOtherIdentity can point a target computer to authenticate to them, then S4U2Self+S4U2Proxy any user → impersonation.",
-            remediation: "Restrict who can write msDS-AllowedToActOnBehalfOfOtherIdentity. Audit computer objects for unexpected values.",
+            title: "Resource-based constrained delegation open to a broad principal",
+            hypothetical_impact: "msDS-AllowedToActOnBehalfOfOtherIdentity on the object allows a broad principal (for example Domain Computers). An account it covers may be able to use S4U2Self + S4U2Proxy to reach the object's services as another user.",
+            remediation: "Identify the front-end service that needs this delegation. Allow only that service account in msDS-AllowedToActOnBehalfOfOtherIdentity, or clear the attribute if nothing needs it. Then review who can write the attribute.",
             mitre: &["T1550.003"],
             control_areas: &["ADP-04"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-ConstrainedDelegation" => CheckMeta {
             title: "Constrained delegation to service",
-            hypothetical_impact: "Account can act on behalf of any user to the target service via S4U2Proxy. Attacker who compromises the delegating account reaches the target as any user.",
-            remediation: "Reduce delegated SPN scope. Prefer Kerberos with A2D2 (protocol transition) only when strictly required.",
+            hypothetical_impact: "The account can act on behalf of other users to the listed services via S4U2Proxy. An attacker who compromises it reaches those services as any user who is not protected from delegation.",
+            remediation: "Check which SPNs in msDS-AllowedToDelegateTo are still used, and remove the unused ones. Prefer 'Use Kerberos only'; allow protocol transition (TRUSTED_TO_AUTH_FOR_DELEGATION) only where the front end cannot receive Kerberos. Mark Tier-0 user accounts 'sensitive and cannot be delegated'.",
             mitre: &["T1550.003"],
             control_areas: &["ADP-04"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-ConstrainedToDc" => CheckMeta {
             title: "Constrained delegation to DC service",
-            hypothetical_impact: "Constrained delegation to cifs/host or ldap/dc lets the delegating account impersonate any user against the DC — often equivalent to DA.",
-            remediation: "Never delegate to DC services. Move sensitive delegations off the DC.",
+            hypothetical_impact: "Constrained delegation to cifs/host or ldap/dc lets the delegating account impersonate users who are not protected from delegation against the DC — often equivalent to DA.",
+            remediation: "Find out what the delegating service does on the DC. Move that function to a member server or replace it, and test, then remove the DC SPNs from msDS-AllowedToDelegateTo. Do not delegate to services on a DC.",
             mitre: &["T1550.003"],
             control_areas: &["ADP-04", "ADP-22"],
             kill_chain_phase: "domain-dominance",
         },
         "P-KerberoastableUser" => CheckMeta {
             title: "Kerberoastable service accounts (user + SPN)",
-            hypothetical_impact: "Any authenticated user can request a service ticket for these SPNs and offline-crack the account password. Common footholds for weak service creds.",
-            remediation: "Migrate to gMSAs. If retention needed, enforce ≥25-char random passwords + AES256 only.",
+            hypothetical_impact: "Any authenticated user can request a service ticket for these SPNs and crack the account password offline. A weak service password becomes a foothold.",
+            remediation: "Move services to gMSAs where they support it. Otherwise set a random password of at least 25 characters and update the service in the same change window. Limit the account to AES only after that reset, and only if the service supports AES. Remove SPNs that no service uses.",
             mitre: &["T1558.003"],
             control_areas: &["ADP-05"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-AdminDelegatable" => CheckMeta {
             title: "Privileged accounts are delegatable (missing 'sensitive, cannot be delegated')",
-            hypothetical_impact: "If the account authenticates to a compromised or unconstrained-delegation-enabled service, its TGT can be reused to impersonate DA.",
-            remediation: "Set UAC bit NOT_DELEGATED (0x100000) on all Domain Admins and equivalent. Also add them to Protected Users.",
+            hypothetical_impact: "If the account authenticates to a host with unconstrained delegation, its TGT can be taken there and reused to act as that admin.",
+            remediation: "Check that no service relies on delegating these accounts, then set 'Account is sensitive and cannot be delegated' (NOT_DELEGATED, 0x100000) on Tier-0 user accounts. Protected Users also blocks delegation, but it changes more than that: pilot it first.",
             mitre: &["T1550.002"],
             control_areas: &["ADP-04", "ADP-22"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-KeyCredentialOnAdmin" => CheckMeta {
             title: "msDS-KeyCredentialLink set on Tier-0 account",
-            hypothetical_impact: "Anyone controlling that public key can authenticate via PKINIT as the Tier-0 identity — no password needed. Shadow Credentials attack payload.",
-            remediation: "Audit msDS-KeyCredentialLink on privileged accounts. Remove entries that don't match a legitimate WHfB device.",
+            hypothetical_impact: "Whoever holds the matching private key can authenticate via PKINIT as the Tier-0 identity, with no password. The key can be a normal Windows Hello for Business enrolment or a planted Shadow Credentials backdoor.",
+            remediation: "Compare each key with the devices that the account owner has enrolled, and keep the ones that match: removing a valid key stops that sign-in method. Record any key that nobody can explain, remove it, and investigate who wrote it.",
             mitre: &["T1556.007"],
             control_areas: &["ADP-18", "ADP-22"],
             kill_chain_phase: "persistence",
         },
         "P-BroadInTier0" => CheckMeta {
-            title: "Non-admin user in Tier-0 group",
-            hypothetical_impact: "A non-privileged identity is a member of Domain Admins / Enterprise Admins → any compromise of that identity is instant DA.",
-            remediation: "Remove non-admin members. Use just-in-time / delegated groups for admin work rather than blanket Domain Admins membership.",
+            title: "Broad principal in a Tier-0 group",
+            hypothetical_impact: "A principal that covers ordinary accounts (Everyone, Authenticated Users, Domain Users, Domain Computers) is a direct member of Domain Admins, Enterprise Admins, Schema Admins or Administrators → every account it covers has those rights.",
+            remediation: "Confirm that the named administrators are members in their own right, so that nobody is locked out. Then remove the broad principal at once, and find out who added it and when: the rights may already have been used.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-22"],
             kill_chain_phase: "domain-dominance",
         },
         "P-KeyAdmins" => CheckMeta {
             title: "Populated Key Admins / Enterprise Key Admins",
-            hypothetical_impact: "Key Admins can write msDS-KeyCredentialLink on any user → Shadow Credentials on any account, including Tier-0.",
-            remediation: "Empty Key Admins if not using Windows Hello for Business. Otherwise, restrict membership.",
+            hypothetical_impact: "Members can write msDS-KeyCredentialLink on directory accounts → Shadow Credentials → sign in as those accounts without their passwords.",
+            remediation: "Find out whether Windows Hello for Business or directory sync relies on any member. Remove the members that no enrolment process needs, and treat the rest as Tier-0.",
             mitre: &["T1556.007"],
             control_areas: &["ADP-18", "ADP-23"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-AdminNotProtected" => CheckMeta {
-            title: "Administrator not in Protected Users",
-            hypothetical_impact: "Without Protected Users membership, the admin's NTLM hash is cached during logon and reversible (harvest → pass-the-hash → DA).",
-            remediation: "Add every Domain Admin to Protected Users. Requires DFL ≥ 2012R2.",
+            title: "Privileged accounts missing from Protected Users",
+            hypothetical_impact: "Outside Protected Users, an admin's NTLM hash and long-term Kerberos keys can be cached at logon, stolen and reused (pass-the-hash → DA).",
+            remediation: "Pilot with one or two admin accounts: members cannot use NTLM, DES, RC4, delegation or cached logon, and their TGT lasts 4 hours. Reset old passwords first, so that AES keys exist. Then add the other human Tier-0 accounts. Never add service or computer accounts, and keep one tested break-glass account outside. Needs DFL ≥ 2012 R2 for the DC-side protection.",
             mitre: &["T1550.002"],
             control_areas: &["ADP-24", "ADP-22"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-ForeignInPriv" => CheckMeta {
-            title: "Cross-forest principal in privileged group",
-            hypothetical_impact: "A SID from a foreign forest is present in a Tier-0 group. Any compromise in the foreign forest = DA in this one.",
-            remediation: "Review and remove foreign SIDs. Never grant cross-forest Tier-0 unless with SID Filtering and selective auth.",
+            title: "Foreign security principal in a privileged group",
+            hypothetical_impact: "A foreign security principal is a direct member of a Tier-0 or operator group. Whoever controls that account, or its home forest, holds those rights here.",
+            remediation: "Ask the owner what each foreign member does. Where access is still needed, give a named account in this domain the narrowest right that works and test it, then remove the foreign member. SID filtering does not block a direct membership like this one.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-22", "ADP-25"],
             kill_chain_phase: "domain-dominance",
         },
         "P-ComputerInPriv" => CheckMeta {
-            title: "Computer account in a Tier-0 group",
-            hypothetical_impact: "A computer's machine account is Tier-0 → any code executing as SYSTEM on that box (unpatched RCE, local install-service) becomes DA.",
-            remediation: "Remove computer accounts from Domain Admins/Enterprise Admins. Use dedicated service accounts instead.",
+            title: "Computer or managed service account in a Tier-0 group",
+            hypothetical_impact: "An account whose name ends in $ holds Tier-0 rights → anyone who gets SYSTEM on that computer, or on a host that runs that service account, holds them too.",
+            remediation: "Find out which service uses the membership. Give it a delegated right with only what it needs and test it, then remove the account from the Tier-0 group.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-22"],
             kill_chain_phase: "privilege-escalation",
         },
         "P-GpoCreatorOwners" => CheckMeta {
             title: "Non-default members of Group Policy Creator Owners",
-            hypothetical_impact: "Members can create GPOs and link them to OUs they own → GPO abuse for RCE on member machines via startup scripts or scheduled tasks.",
-            remediation: "Empty the group by default. Grant GPO creation on a per-OU basis via delegated permissions.",
+            hypothetical_impact: "Members can create GPOs and edit the ones they own. Where such a GPO is linked, by them or by someone with link rights, it runs code on the computers in scope (startup scripts, scheduled tasks).",
+            remediation: "Check who still writes GPOs, and move that work to a small controlled group. GPO creation is delegated for the whole domain in GPMC; only linking is delegated per OU. Then remove the other members, and review the GPOs they own: ownership stays after they leave the group.",
             mitre: &["T1484.001"],
             control_areas: &["ADP-30"],
             kill_chain_phase: "lateral-movement",
         },
         "P-LapsCoverage" => CheckMeta {
             title: "Computers without LAPS coverage",
-            hypothetical_impact: "Local admin passwords are static / reused across machines → one Local Admin compromise = lateral movement across the whole estate.",
-            remediation: "Install and configure LAPS (Windows LAPS since Server 2022). Enforce randomized rotation per machine.",
+            hypothetical_impact: "Local admin passwords that LAPS does not manage are often static or shared between machines → one compromised local admin = lateral movement to every machine with the same password.",
+            remediation: "First rule out computers that back up their password to Microsoft Entra ID: this check sees only the LAPS attributes in AD. Windows LAPS is built into Windows 10, Windows 11 and Windows Server 2019 or later with the April 2023 or later updates; older servers need legacy LAPS. Extend the schema, give computers the right to update their own password, apply the policy to a pilot OU, and confirm that the expiration attribute fills in before you extend it.",
             mitre: &["T1078.003"],
             control_areas: &["ADP-06"],
             kill_chain_phase: "lateral-movement",
         },
         "P-PasswdNotReqd" => CheckMeta {
             title: "Accounts with PASSWD_NOTREQD set",
-            hypothetical_impact: "The account can log on with an empty password. Anyone who guesses the samAccountName has instant access.",
-            remediation: "Clear the UAC bit UF_PASSWD_NOTREQD on every account. Set a strong password.",
+            hypothetical_impact: "The account is allowed to have an empty password. If it has one, anyone who knows the account name can log on.",
+            remediation: "For a user account, set a strong password first and update whatever uses it, then clear PASSWD_NOTREQD. For a computer account, only clear the flag: a manual password reset breaks its link to the domain. Check the tool that creates accounts: some provisioning tools set this flag.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-07", "ADP-06"],
             kill_chain_phase: "initial-access",
         },
         "P-PrimaryGroupPriv" => CheckMeta {
             title: "Account privileged via primaryGroupID (hidden membership)",
-            hypothetical_impact: "The account is effectively a Domain Admin via primaryGroupID = 512 without appearing in the group's member list — bypasses many audit tools.",
-            remediation: "Restore primaryGroupID to Domain Users (513). Only special service accounts (like krbtgt) should use non-default primaryGroupID.",
+            hypothetical_impact: "The account belongs to a privileged group through primaryGroupID (for example 512, Domain Admins) without appearing in the group's member list, so a review of that list misses it.",
+            remediation: "Treat a value that nobody can explain as an incident. Make sure that the account is a member of Domain Users, then set primaryGroupID to 513. Then check the member list of the old group: the change can leave the account there as an ordinary member, so remove it there as well.",
             mitre: &["T1078.002", "T1055"],
             control_areas: &["ADP-22", "ADP-03"],
             kill_chain_phase: "persistence",
         },
         "P-DefaultAdminActive" => CheckMeta {
-            title: "Built-in Administrator account is active",
-            hypothetical_impact: "The default Administrator has RID 500 — historically excluded from Protected Users, immune to lockout policies, primary password-spray target.",
-            remediation: "Disable the built-in Administrator. Use named admin accounts with just-in-time elevation instead.",
+            title: "Built-in Administrator (RID 500) used in the last 30 days",
+            hypothetical_impact: "RID 500 is a well-known target with full rights. Routine use exposes its credentials on every host it logs on to, and its actions cannot be tied to one person.",
+            remediation: "Move daily work to named admin accounts and test them. Keep RID 500 as a sealed break-glass account: long unique password, 'sensitive and cannot be delegated', and an alert on every logon. Do not disable it before another recovery account has been tested.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-22", "ADP-24"],
             kill_chain_phase: "initial-access",
@@ -243,7 +243,7 @@ pub fn describe(id: &str) -> CheckMeta {
         "P-DormantPrivileged" => CheckMeta {
             title: "Privileged accounts have not logged on in >90 days",
             hypothetical_impact: "Dormant admin accounts are prime harvesting targets — nobody monitors their activity, so credential theft goes unnoticed longer.",
-            remediation: "Disable admin accounts that haven't logged on in 90 days. Rotate their passwords first, then set them disabled.",
+            remediation: "Ask the owner whether the account is a break-glass account or runs a rare job; lastLogonTimestamp can also be up to 14 days behind. If nobody needs it, remove it from the privileged groups, reset its password and disable it. Delete it only after a waiting period.",
             mitre: &["T1078.003"],
             control_areas: &["ADP-22", "ADP-26"],
             kill_chain_phase: "persistence",
@@ -252,120 +252,120 @@ pub fn describe(id: &str) -> CheckMeta {
         // --- Anomalies (A-*) ---
         "A-MachineAccountQuota" => CheckMeta {
             title: "ms-DS-MachineAccountQuota != 0 (any user can join computers)",
-            hypothetical_impact: "Every domain user can create up to N computer accounts. Attackers create a machine to abuse KDC delegation attacks (S4U2Self, printer-bug relay, RBCD).",
-            remediation: "Set ms-DS-MachineAccountQuota = 0 on the domain. Delegate computer-join rights to a specific group instead.",
+            hypothetical_impact: "Every domain user can create up to N computer accounts. Attackers use such an account as a stepping stone for delegation attacks such as RBCD.",
+            remediation: "Give a specific group the right to create computer objects and test a domain join with it. Then set ms-DS-MachineAccountQuota to 0.",
             mitre: &["T1136.002"],
             control_areas: &["ADP-14", "ADP-04"],
             kill_chain_phase: "privilege-escalation",
         },
         "A-KrbtgtAge" => CheckMeta {
-            title: "krbtgt password has not been rotated in >180 days",
+            title: "krbtgt password has not been rotated in 180 days or more",
             hypothetical_impact: "Old krbtgt hashes may have been previously exfiltrated by a former DA. Golden tickets forged with those hashes remain valid until krbtgt is rotated twice.",
-            remediation: "Rotate the krbtgt password TWICE (24h apart) to invalidate any pre-existing golden tickets. Automate rotation every 180 days.",
+            remediation: "Check that replication is healthy on every DC. Reset the krbtgt password once, wait until the change has replicated and at least 10 hours have passed (longer if the maximum ticket lifetime is longer), then reset it a second time. Two fast resets make valid tickets fail across the domain. Repeat on a schedule, for example every 180 days.",
             mitre: &["T1558.001"],
             control_areas: &["ADP-28", "ADP-20"],
             kill_chain_phase: "persistence",
         },
         "A-ReversibleEncryption" => CheckMeta {
             title: "Accounts store passwords with reversible encryption",
-            hypothetical_impact: "Passwords are decryptable from the DIT — anyone with SYSTEM on the DC recovers cleartext.",
-            remediation: "Clear the ENCRYPTED_TEXT_PWD_ALLOWED UAC bit on every user. Only legacy CHAP/DIGEST integrations legitimately need it.",
+            hypothetical_impact: "The password can be recovered as cleartext from the directory database by anyone who gets SYSTEM on a DC or can replicate secrets (DCSync).",
+            remediation: "Check whether CHAP or Digest authentication still depends on this, and replace it first. Then clear 'Store password using reversible encryption' (ENCRYPTED_TEXT_PWD_ALLOWED) and have the password changed: the recoverable copy stays until the next change.",
             mitre: &["T1552.001"],
             control_areas: &["ADP-08"],
             kill_chain_phase: "domain-dominance",
         },
         "A-Rc4Kerberos" => CheckMeta {
-            title: "Service accounts negotiate RC4 Kerberos encryption",
-            hypothetical_impact: "RC4 tickets crack orders of magnitude faster than AES256. Kerberoast candidates with RC4-only enc types = 20+ years faster to crack.",
-            remediation: "Set msDS-SupportedEncryptionTypes to 0x18 (AES128 + AES256). Rotate passwords after — the change only takes effect on next TGS-REP.",
+            title: "Service accounts not set to use AES for Kerberos",
+            hypothetical_impact: "The encryption types of the account are not set, or list RC4 without AES, so its tickets may use RC4. RC4 service tickets are much cheaper to crack offline than AES ones, so a weak service password is found much sooner.",
+            remediation: "Check that the service supports AES. In one maintenance window, reset the account password so that AES keys exist, and update the service and any keytab with it. Then set msDS-SupportedEncryptionTypes to 0x18 (AES128 + AES256), and watch Event ID 4769 for RC4 tickets and failures.",
             mitre: &["T1558.003"],
             control_areas: &["ADP-09", "ADP-05"],
             kill_chain_phase: "privilege-escalation",
         },
         "A-BadSuccessor" => CheckMeta {
             title: "Delegated Managed Service Accounts present (badSuccessor exposure)",
-            hypothetical_impact: "Server 2025's dMSA feature lets an authorized user create a dMSA that inherits from ANY existing account, including Tier-0 (CVE-2024-BadSuccessor).",
-            remediation: "Audit dMSA creation rights. Restrict who can write msDS-DelegatedMSAState. Apply the Microsoft patch for BadSuccessor.",
+            hypothetical_impact: "On a Windows Server 2025 DC without the August 2025 or later security updates, whoever can write certain dMSA attributes can link the dMSA to any account, including Tier-0, and gain its rights (CVE-2025-53779). This check only finds dMSA objects that already exist; it does not test who can create one.",
+            remediation: "Install the current security updates on every Windows Server 2025 DC. Then review who can create objects in each OU (CreateChild) and who can write msDS-ManagedAccountPrecededByLink and msDS-GroupMSAMembership, and remove the rights that no administrator needs.",
             mitre: &["T1098.007"],
             control_areas: &["ADP-29"],
             kill_chain_phase: "privilege-escalation",
         },
         "A-PasswordPolicy" => CheckMeta {
             title: "Weak domain password policy",
-            hypothetical_impact: "Short or non-complex passwords fall to online spray (labuser / Password1) and offline crack (Kerberoast, DCSync-recovered hashes).",
-            remediation: "Set min length ≥ 12, complexity on, history ≥ 24, min age > 0 to prevent instant cycling. Consider a fine-grained policy for Tier-0.",
+            hypothetical_impact: "Short or simple passwords fall to password spraying and to offline cracking (for example after Kerberoasting). Without a lockout threshold, online guessing can go on without limit.",
+            remediation: "Warn users and list the service accounts first. Set minimum length 14, complexity on and history 24, with a lockout threshold that typing mistakes do not reach (for example 10). If passwords have never expired so far, change the old service-account passwords before you set a maximum age: passwords older than the limit can expire at once.",
             mitre: &["T1110.003"],
             control_areas: &["ADP-07"],
             kill_chain_phase: "initial-access",
         },
         "A-DsHeuristics" => CheckMeta {
-            title: "dSHeuristics anonymous LDAP bind allowed",
-            hypothetical_impact: "Anonymous LDAP bind lets unauthenticated attackers enumerate users, groups, computers → target list for spray, ASREPRoast, and social engineering.",
-            remediation: "Clear position 7 in dSHeuristics (remove the '2' at that offset). Restart LDAP or wait for cache refresh.",
+            title: "dSHeuristics allows anonymous LDAP or weakens AdminSDHolder",
+            hypothetical_impact: "Character 7 set to '2' lets anyone read the directory without credentials, as far as its ACLs allow. Character 16 other than '0' leaves operator groups out of AdminSDHolder protection.",
+            remediation: "Write down the current value. Find the applications that still use anonymous LDAP and move them to authenticated binds. Then replace only the wrong character with '0', and keep every other character and the length: each position has its own meaning, so deleting one shifts the rest.",
             mitre: &["T1087.002"],
             control_areas: &["ADP-01", "ADP-10"],
             kill_chain_phase: "enumeration",
         },
         "A-PreWin2000" => CheckMeta {
-            title: "Pre-Windows 2000 Compatible Access has Anonymous or Everyone",
-            hypothetical_impact: "Anonymous SID in this builtin group grants Read on User/Group objects → full domain enumeration without a bind.",
-            remediation: "Remove Anonymous Logon (S-1-5-7) and Everyone (S-1-1-0) from Pre-Windows 2000 Compatible Access.",
+            title: "Pre-Windows 2000 Compatible Access has a broad member",
+            hypothetical_impact: "Everyone or Authenticated Users in this built-in group can read the attributes of users and groups → any account they cover can map the whole domain.",
+            remediation: "Also look for Anonymous Logon (S-1-5-7) by hand: this check does not report it. Remove Anonymous Logon and Everyone after confirming that no old system needs them. Authenticated Users may be there by default: test its removal in a pilot, because some applications read group membership through it.",
             mitre: &["T1087.002"],
             control_areas: &["ADP-01", "ADP-02"],
             kill_chain_phase: "enumeration",
         },
         "A-ProtectedUsers" => CheckMeta {
             title: "Protected Users group is empty",
-            hypothetical_impact: "Protected Users disables NTLM caching, delegation, DES/RC4 tickets, and Kerberos 4-hour TGT lifetime — without members, none of that hardening applies.",
-            remediation: "Add every Domain Admin, Enterprise Admin, and Tier-0 human account to Protected Users. Requires DFL ≥ 2012R2.",
+            hypothetical_impact: "Protected Users blocks NTLM, DES, RC4 and delegation for its members and limits their TGT to 4 hours. With no members, no admin has that protection.",
+            remediation: "Pilot with one or two admin accounts, and reset old passwords first so that AES keys exist. Then add the other human Tier-0 accounts. Never add service or computer accounts, and keep one tested break-glass account outside. Needs DFL ≥ 2012 R2 for the DC-side protection.",
             mitre: &["T1550.002"],
             control_areas: &["ADP-24"],
             kill_chain_phase: "privilege-escalation",
         },
         "A-GuestEnabled" => CheckMeta {
             title: "Built-in Guest account is enabled",
-            hypothetical_impact: "Guest can browse SYSVOL, enumerate accounts, and mount lateral-movement primitives when Access Denied happens under authenticated context.",
-            remediation: "Disable the Guest account. Also disable Guest via GPO 'Accounts: Guest account status'.",
+            hypothetical_impact: "Guest can let people without an account of their own connect. They can reach whatever is open to Guests or Everyone, and their actions cannot be tied to a person.",
+            remediation: "Check whether a share or printer still relies on Guest, and give its users real accounts. Then disable the account. The policy 'Accounts: Guest account status' keeps the local Guest disabled on computers.",
             mitre: &["T1078.001"],
             control_areas: &["ADP-02", "ADP-01"],
             kill_chain_phase: "initial-access",
         },
         "A-PasswordInDescription" => CheckMeta {
-            title: "User description contains apparent password",
-            hypothetical_impact: "Description field is world-readable. If a service password is stored there, any authenticated user (or Anonymous with weak posture) sees it.",
-            remediation: "Move creds to a secrets manager. Audit and blank the description on all users.",
+            title: "User description or info contains an apparent password",
+            hypothetical_impact: "Any authenticated user can normally read the description and info attributes. The check looks for text that resembles a password. If it is one, no cracking is needed.",
+            remediation: "Confirm that the text is a real password and find out where it is used. Change it first and update whatever uses it: the old value is already known. Then remove it from the flagged attributes only, keep the useful descriptions, and store the new password in a secrets manager.",
             mitre: &["T1552.001"],
             control_areas: &["ADP-06"],
             kill_chain_phase: "initial-access",
         },
         "A-WeakFgpp" => CheckMeta {
-            title: "Fine-Grained Password Policy weaker than default",
-            hypothetical_impact: "FGPP applied to a group can weaken policy for those accounts below the default — used maliciously to lower Tier-0 barriers.",
-            remediation: "Review FGPPs targeting privileged groups. Set minimums equal to or stronger than default domain policy.",
+            title: "Fine-grained password policy with weak settings",
+            hypothetical_impact: "A fine-grained policy overrides the domain policy for its members. One with a minimum length below 8 or no lockout makes those accounts easier to guess or crack.",
+            remediation: "Check who the policy applies to (msDS-PSOAppliesTo; msDS-ResultantPSO shows the one in effect for a user) and warn them. Move the service accounts in scope to gMSAs or plan for them first, because a lockout can stop a service. Then set minimum length 14, complexity on and a lockout threshold.",
             mitre: &["T1110.003"],
             control_areas: &["ADP-07"],
             kill_chain_phase: "privilege-escalation",
         },
         "A-CleartextSecret" => CheckMeta {
-            title: "Cleartext secret in SYSVOL / GPP cpassword",
-            hypothetical_impact: "GPP cpassword uses a Microsoft-published AES key, so any file in SYSVOL Preferences with cpassword is decryptable by any authenticated user.",
-            remediation: "Remove all Groups.xml/Drives.xml/Scheduled Tasks with cpassword from SYSVOL. Rotate any credentials that were exposed.",
-            mitre: &["T1552.006"],
+            title: "Password stored in userPassword or unixUserPassword",
+            hypothetical_impact: "Some sync and provisioning tools write a password into these attributes. Anyone who can read them gets the credential, or a hash of it. This check does not read SYSVOL or Group Policy Preferences files.",
+            remediation: "Find out at once which account and which applications use the value. Change the password together with them, and move those applications to a secrets manager. Then clear the attribute, and fix the tool that writes it so that the value does not come back.",
+            mitre: &["T1552"],
             control_areas: &["ADP-06"],
             kill_chain_phase: "initial-access",
         },
         "A-DomainReversiblePwd" => CheckMeta {
-            title: "Domain policy stores all passwords with reversible encryption",
-            hypothetical_impact: "Every password in the domain is decryptable from the DIT. Complete cleartext credential exposure to anyone with DCSync.",
-            remediation: "Clear DOMAIN_PASSWORD_STORE_CLEARTEXT (bit 16) from the domain pwdProperties attribute.",
+            title: "Domain policy stores new passwords with reversible encryption",
+            hypothetical_impact: "New passwords in the domain are stored so that they can be recovered as cleartext. Anyone with DCSync rights, or with a full offline copy of a DC, can read them.",
+            remediation: "Check whether CHAP or Digest authentication depends on this, and replace it first. Then turn off 'Store passwords using reversible encryption' in the GPO that sets the domain password policy; a direct edit of pwdProperties is overwritten by that GPO. Have passwords changed in stages, Tier-0 first: the recoverable copies stay until each change.",
             mitre: &["T1552.001"],
             control_areas: &["ADP-08", "ADP-07"],
             kill_chain_phase: "domain-dominance",
         },
         "A-FunctionalLevel" => CheckMeta {
-            title: "Domain / forest functional level obsolete",
-            hypothetical_impact: "Below 2012R2, Protected Users and Authentication Policies don't work; below 2008, essential Kerberos features (AES) are unavailable.",
-            remediation: "Raise DFL/FFL to the level supported by your oldest DC. Retire DCs on unsupported OSes.",
+            title: "Domain functional level below Windows Server 2016",
+            hypothetical_impact: "Older levels lack protections: below 2008 no AES for Kerberos, below 2012 R2 no DC-side Protected Users protection or authentication policies. An old level can also mean that old DCs are still in use.",
+            remediation: "Replace the DCs that run versions older than Windows Server 2016. Check that replication is healthy and that applications support the new level, and take a backup. Then raise the domain level and after it the forest level. Plan it as a one-way change.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-24", "ADP-09"],
             kill_chain_phase: "privilege-escalation",
@@ -373,9 +373,9 @@ pub fn describe(id: &str) -> CheckMeta {
 
         // --- AD CS ESC (A-Esc*, A-AdcsEsc) ---
         "A-AdcsEsc" => CheckMeta {
-            title: "Multiple AD CS ESC misconfigurations",
-            hypothetical_impact: "Cert-based attacks (ESC1-16) yield authentication certificates for any account, including DA. See individual ESC findings for specifics.",
-            remediation: "Audit every published template. Remove ENROLLEE_SUPPLIES_SUBJECT flag from unrestricted templates, tighten enrollment ACLs, require manager approval.",
+            title: "AD CS template and CA object misconfigurations (ESC1-5, 9, 13-15, 17)",
+            hypothetical_impact: "A low-privileged account may be able to obtain a certificate that lets it log on as another account, up to DA, or (ESC17) impersonate a TLS server. ESC types outside this list are not covered by this check.",
+            remediation: "Stop publishing templates that nobody uses. For the others, check which systems enrol, then limit enrolment to those groups. Turn off 'Supply in the request' where AD can build the subject, after a test on a copy of the template. Where AD cannot, plan for manager approval: it stops unattended enrolment and renewal, so pilot that on a copy too. Review the certificates already issued: fixing a template does not revoke them.",
             mitre: &["T1649"],
             control_areas: &["ADP-12", "ADP-13"],
             kill_chain_phase: "privilege-escalation",
@@ -383,7 +383,7 @@ pub fn describe(id: &str) -> CheckMeta {
         "P-Sccm" => CheckMeta {
             title: "SCCM / MECM deployment and System Management container ACL",
             hypothetical_impact: "SCCM site servers can push software to every managed host; a broad principal writable on the System Management container can take over SCCM clients and reach the site servers (Tier-0).",
-            remediation: "Treat SCCM site servers as Tier-0, restrict the System Management container ACL to site-server machine accounts, and move off the legacy Network Access Account.",
+            remediation: "Treat SCCM site servers as Tier-0. Give the site-server computer accounts explicit rights on the System Management container and confirm that publishing works, then remove the write, ownership and permission rights of broad principals, but keep read access: clients find the site through it. Move clients to enhanced HTTP or HTTPS before you retire the Network Access Account.",
             mitre: &["T1072"],
             control_areas: &["ADP-04", "ADP-15"],
             kill_chain_phase: "lateral-movement",
@@ -391,15 +391,15 @@ pub fn describe(id: &str) -> CheckMeta {
         "P-Exchange" => CheckMeta {
             title: "On-prem Exchange privilege (groups + PrivExchange domain write)",
             hypothetical_impact: "A member of a high-privilege Exchange group, or an Exchange group with WriteDACL on the domain head, can grant itself DS-Replication rights and run DCSync.",
-            remediation: "Minimise Exchange group membership, apply the Exchange split-permissions model, and remove Exchange write access to the domain head.",
+            remediation: "Review the people in the Exchange groups and remove those who do not need it. Leave the Exchange server accounts and the nested Exchange groups in place, because Exchange depends on them. To reduce Exchange rights on the domain, install a supported cumulative update and run Setup /PrepareAD; do not edit those ACEs by hand. Split permissions go further, but change who can create accounts and mailboxes, so plan them.",
             mitre: &["T1003.006"],
             control_areas: &["ADP-04", "ADP-15"],
             kill_chain_phase: "domain-dominance",
         },
         "A-AdcsCa" => CheckMeta {
             title: "CA-side AD CS hygiene (weak signature, expiry, NTAuth, ESC8 surface)",
-            hypothetical_impact: "A weak or expired CA certificate, a foreign NTAuth CA, or an unprotected web-enrollment endpoint lets an attacker forge or relay authentication certificates for any forest principal.",
-            remediation: "Reissue CAs with SHA-256+, renew before expiry under change control, keep only intended enterprise CAs in NTAuth, and enforce HTTPS + EPA on web enrollment (or disable it).",
+            hypothetical_impact: "A weak CA signature, a foreign CA in NTAuth or an unprotected web-enrollment endpoint can let an attacker forge a certificate, or relay a logon to get one, and act as another account. If a CA certificate that is still in use expires, certificate logon and renewal stop. LDAP does not show whether web enrollment is on or protected; `adhammer enum esc8-epa` tests that.",
+            remediation: "Renew CA certificates before they expire and move to SHA-256 or stronger, under change control, and distribute the new chain first. Before you remove a certificate from NTAuth, confirm that no smart-card, VPN or Wi-Fi logon uses that CA. For web enrollment, require HTTPS and EPA after testing clients, or remove the role if nobody uses it.",
             mitre: &["T1649"],
             control_areas: &["ADP-12", "ADP-13"],
             kill_chain_phase: "privilege-escalation",
@@ -407,8 +407,8 @@ pub fn describe(id: &str) -> CheckMeta {
 
         "A-WeakCertKeySize" => CheckMeta {
             title: "Cert template with weak key size (< 2048)",
-            hypothetical_impact: "1024-bit RSA keys are feasible to factor. Certs issued from this template are forgeable given enough compute.",
-            remediation: "Set msPKI-Minimal-Key-Size ≥ 2048 on every template.",
+            hypothetical_impact: "512-bit RSA keys can be factored, and 1024-bit keys are deprecated as too weak. Whoever recovers the private key can use the certificate as its owner.",
+            remediation: "Check that the enrolling devices support larger keys, then set the template's minimum key size to 2048 or more (msPKI-Minimal-Key-Size). Version 1 templates cannot be edited: duplicate them, set the size on the copy and publish that. Re-enrol the current holders afterwards: certificates already issued keep the old key.",
             mitre: &["T1552.004"],
             control_areas: &["ADP-12"],
             kill_chain_phase: "privilege-escalation",
@@ -416,33 +416,33 @@ pub fn describe(id: &str) -> CheckMeta {
 
         // --- Anomaly extra (A-*) ---
         "A-AnonLdap" => CheckMeta {
-            title: "Anonymous LDAP bind and search enabled",
-            hypothetical_impact: "Attackers pull the full account/group inventory without any credentials → all downstream spray/roast attacks are pre-populated.",
-            remediation: "Clear dSHeuristics position-7 anon bit. Enforce LDAP-signing and LDAP-CBT on the DC.",
+            title: "Anonymous LDAP operations allowed (dSHeuristics)",
+            hypothetical_impact: "Anyone on the network can read accounts and groups without credentials, as far as the ACLs allow → a ready target list for spraying and roasting.",
+            remediation: "Find the applications that still use anonymous LDAP and move them to authenticated binds. Then replace character 7 of dSHeuristics with '0' and keep every other character and the length. LDAP signing and channel binding are separate settings: audit them first (Event IDs 2889, 3074 and 3075) and fix the clients before you enforce them.",
             mitre: &["T1087.002"],
             control_areas: &["ADP-01", "ADP-10"],
             kill_chain_phase: "enumeration",
         },
         "A-AdminSdExclusion" => CheckMeta {
-            title: "Account excluded from AdminSDHolder inheritance",
-            hypothetical_impact: "Privileged account isn't protected by SDProp — its ACL can be modified persistently, enabling later stealth persistence.",
-            remediation: "Do not use dSHeuristics to exclude accounts from SDProp. Remove exclusions.",
+            title: "AdminSDHolder excludes operator groups (dSHeuristics)",
+            hypothetical_impact: "One or more of Account, Server, Print and Backup Operators is left out of SDProp, so a weakened ACL on its members is not repaired unless another protected group covers them. Whoever can change those accounts can gain operator rights.",
+            remediation: "Find out why the exclusion was made; often a help desk manages those members. That delegated access ends with this change, because the members stop inheriting OU permissions at the next SDProp run, so agree on another way first. Write down the current value, then replace character 16 of dSHeuristics with '0' and keep every other character and the length.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-22", "ADP-03"],
             kill_chain_phase: "persistence",
         },
         "A-PrivPwdNeverExpires" => CheckMeta {
             title: "Privileged accounts with non-expiring passwords",
-            hypothetical_impact: "Static Tier-0 passwords → past compromises stay valid indefinitely. Kerberoast → offline crack → still-works.",
-            remediation: "Clear DONT_EXPIRE_PASSWORD on all privileged accounts. Enforce rotation via password policy.",
+            hypothetical_impact: "A privileged password that never changes stays valid for whoever learned it, however long ago.",
+            remediation: "Find out whether a service or task uses the account, and move services to gMSAs. Change the password and update whatever uses it first, then clear DONT_EXPIRE_PASSWORD. In the other order, a password older than the maximum age expires at once and can stop a service.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-07", "ADP-22"],
             kill_chain_phase: "persistence",
         },
         "A-DesOnly" => CheckMeta {
             title: "Accounts restricted to DES Kerberos keys",
-            hypothetical_impact: "DES tickets are trivially crackable (56-bit key). Any Kerberoast against these accounts recovers the password within seconds.",
-            remediation: "Clear USE_DES_KEY_ONLY UAC bit. Set msDS-SupportedEncryptionTypes to 0x18 (AES128+256).",
+            hypothetical_impact: "DES uses a 56-bit key that can be found by brute force, so a captured ticket that is encrypted with the account's DES key gives up that key however strong the password is.",
+            remediation: "Find the application that needed DES and confirm that it supports AES. In one maintenance window, clear USE_DES_KEY_ONLY, reset the password so that AES keys are created, and update the service and any keytab with it. Then set msDS-SupportedEncryptionTypes to 0x18 (AES128 + AES256).",
             mitre: &["T1558.003"],
             control_areas: &["ADP-09", "ADP-05"],
             kill_chain_phase: "privilege-escalation",
@@ -450,73 +450,73 @@ pub fn describe(id: &str) -> CheckMeta {
 
         // --- Stale (S-*) ---
         "S-Inactive" => CheckMeta {
-            title: "Inactive user accounts (no logon in >180 days)",
-            hypothetical_impact: "Unmonitored account → password compromise stays undetected. Also becomes credential-theft target during audit dumps.",
-            remediation: "Disable accounts inactive > 90 days. Move disabled accounts to a dedicated OU for later cleanup.",
+            title: "Inactive accounts (no recorded logon in >180 days)",
+            hypothetical_impact: "Nobody notices when an unused account is taken over, and its old password may be known already.",
+            remediation: "Computer and disabled accounts are counted here too: handle computers as described for S-StaleComputers. For people and services, ask the owner or manager first: some work rarely or are on long leave, and lastLogonTimestamp can be up to 14 days behind. Disable the account, wait (for example 30 days), then delete it. Never delete built-in accounts such as krbtgt or Guest.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-26"],
             kill_chain_phase: "initial-access",
         },
         "S-UnsupportedOs" => CheckMeta {
             title: "Unsupported / end-of-life operating systems in the domain",
-            hypothetical_impact: "Unpatched OS = known RCE. Any authenticated user might exploit → SYSTEM on the domain member → path to DA.",
-            remediation: "Retire EOL systems. Isolate on segmented VLAN and monitor closely if retirement is delayed.",
+            hypothetical_impact: "Systems without security updates keep known holes open. An attacker who gets SYSTEM on one can take the credentials of whoever logs on there.",
+            remediation: "List what each system does and plan its replacement. Until then, isolate it in its own network segment, use Extended Security Updates where they are offered, and never log on to it with privileged accounts. The check goes by OS name (2000, XP, 2003, Vista, 2008, 7, 2012): systems that receive extended updates also appear, and Windows 8 and 8.1 do not.",
             mitre: &["T1078.001"],
             control_areas: &["ADP-26"],
             kill_chain_phase: "lateral-movement",
         },
         "S-OldPassword" => CheckMeta {
-            title: "User account passwords not rotated in >2 years",
-            hypothetical_impact: "Ancient passwords are likely reused elsewhere and appear in credential-leak dumps. Trivial online / offline attack.",
-            remediation: "Enforce password expiration ≤ 365 days. Use FGPP to enforce shorter for privileged accounts.",
+            title: "Account passwords not changed in >2 years",
+            hypothetical_impact: "An old password is more likely to have been reused, leaked or cracked, and it still works.",
+            remediation: "Change the passwords of service and privileged accounts first, in small groups, and update whatever uses them (or move them to gMSAs). Only then turn on or shorten expiry: otherwise every older password expires at once. Do not reset computer accounts by hand; see S-MachinePwAge. For people, a long unique password with MFA matters more than frequent changes.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-07", "ADP-26"],
             kill_chain_phase: "initial-access",
         },
         "S-StaleComputers" => CheckMeta {
             title: "Stale computers (no logon in >180 days)",
-            hypothetical_impact: "Computer accounts still trust and can be re-attached. If attacker owns the computer, its stored TGT and machine key remain valid.",
-            remediation: "Disable and eventually delete stale computer accounts. Auto-cleanup with `dsquery computer -inactive`.",
+            hypothetical_impact: "An unused computer account is still a valid domain identity. Whoever has the old machine, its disk or a backup can use the stored machine password.",
+            remediation: "`dsquery computer -inactive 26` lists candidates (the number is in weeks). Rule out cluster names, spare machines and devices that are rarely online. Disable first and wait. Before you delete, save any BitLocker recovery keys and LAPS passwords stored with the computer object.",
             mitre: &["T1078.001"],
             control_areas: &["ADP-26"],
             kill_chain_phase: "persistence",
         },
         "S-MachinePwAge" => CheckMeta {
-            title: "Machine account password not rotated in >90 days",
-            hypothetical_impact: "Old machine password → hash still valid → SILVER TICKET remains usable. NRPC secure channel weak / vulnerable to Zerologon replay.",
-            remediation: "Ensure Machine Account Password Age GPO is set (30 days default). Investigate why rotation stopped for the flagged host.",
+            title: "Machine account password not rotated in >180 days",
+            hypothetical_impact: "Windows computers normally change this password every 30 days. If it is old, a hash captured long ago still works and allows silver tickets for that host, or the computer no longer exists.",
+            remediation: "Check whether the host still exists; if not, handle it as a stale computer. If it does, check the policies 'Domain member: Maximum machine account password age' (default 30 days) and 'Domain member: Disable machine account password changes' (should be Disabled), and run Test-ComputerSecureChannel on it (on a DC, use dcdiag instead). Cluster and non-Windows accounts can follow their own schedule.",
             mitre: &["T1550.002"],
             control_areas: &["ADP-27", "ADP-20"],
             kill_chain_phase: "persistence",
         },
         "S-LapsExpired" => CheckMeta {
             title: "LAPS password expired but not rotated",
-            hypothetical_impact: "Expired ms-Mcs-AdmPwdExpirationTime → LAPS agent hasn't rotated → password may be leaked already and never invalidated.",
-            remediation: "Investigate why the LAPS agent isn't rotating (offline machine? service broken?). Force rotation via Reset-AdmPwdPassword.",
+            hypothetical_impact: "The expiration time in AD has passed without a new one, so the password was probably not changed. Whoever learned it earlier can still use it.",
+            remediation: "Check first whether the computer is simply offline: rotation runs on the computer itself. If it is online, check its LAPS policy, its event log and its right to update its own password. To force a change with Windows LAPS, run Reset-LapsPassword on the computer, or mark the password as expired now with Set-LapsADPasswordExpirationTime. With legacy LAPS, use Reset-AdmPwdPassword. The two remote commands take effect only when the computer next processes its policy, so confirm that the expiration time moves forward.",
             mitre: &["T1078.003"],
             control_areas: &["ADP-06", "ADP-27"],
             kill_chain_phase: "lateral-movement",
         },
         "S-DuplicateSpn" => CheckMeta {
-            title: "Duplicate SPN on two accounts",
-            hypothetical_impact: "Kerberos rejects service tickets for duplicated SPNs. Also, an attacker who owns one account can inject SPN collisions to hijack service auth.",
-            remediation: "Remove the duplicate SPN. Use `setspn -X` to enumerate collisions.",
+            title: "Duplicate SPN on two or more accounts",
+            hypothetical_impact: "With one SPN on more than one account, Kerberos cannot tell which key to use, so logons to the service fail or fall back to NTLM. An unexpected duplicate can also be a sign of tampering.",
+            remediation: "List duplicates with `setspn -X`. Find out which account the service really runs as, remove the SPN from every other account with `setspn -D <SPN> <account>`, then test the service.",
             mitre: &["T1558.003"],
             control_areas: &["ADP-05"],
             kill_chain_phase: "lateral-movement",
         },
         "S-NeverLoggedOn" => CheckMeta {
-            title: "Accounts that have never logged on",
-            hypothetical_impact: "Unused account = unmonitored. If attacker sets a password on it (write ACE) or resurrects it, no alert fires.",
-            remediation: "Disable accounts that have never logged on and are older than 30 days. Delete if unclaimed after a review.",
+            title: "Enabled accounts created >90 days ago with no recorded logon",
+            hypothetical_impact: "Such an account often still has its first, weak or shared password, and nobody notices when someone else uses it.",
+            remediation: "Check lastLogon on each DC, because the replicated value can be missing. Ask who requested the account and whether it is still planned to be used. If nobody claims it, disable it, wait, then delete it.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-26"],
             kill_chain_phase: "initial-access",
         },
         "S-DisabledInPrivGroup" => CheckMeta {
             title: "Disabled accounts still stamped privileged (adminCount=1)",
-            hypothetical_impact: "SDProp stamps adminCount=1 on any account that has EVER been in Tier-0. Disabled Tier-0 accounts remain juicy targets — reactivation = instant DA.",
-            remediation: "Remove disabled accounts from Tier-0 groups (SDProp will clear adminCount on next cycle). Delete disabled accounts you don't need.",
+            hypothetical_impact: "adminCount=1 marks an account that is, or once was, in a protected group. If a disabled account still is in one, enabling it gives its privileges back at once.",
+            remediation: "Leave krbtgt alone here: it is always disabled and carries adminCount=1, so it can appear, and the domain cannot work without it (its password rotation is a separate procedure, see A-KrbtgtAge). Leave the built-in Administrator (RID 500) too: it is protected in its own right. For the other accounts, check nested membership too and remove them from protected groups. Then clear adminCount and turn ACL inheritance back on by hand: SDProp does not do either. Delete an account only after a waiting period.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-22", "ADP-26"],
             kill_chain_phase: "persistence",
@@ -525,40 +525,40 @@ pub fn describe(id: &str) -> CheckMeta {
         // --- Trusts (T-*) ---
         "T-Rc4Trust" => CheckMeta {
             title: "Trust uses RC4 encryption",
-            hypothetical_impact: "Trust ticket RC4 is offline-crackable. Cross-forest attacker can forge inter-realm tickets after breaking the RC4 trust key.",
-            remediation: "Set trust to AES-only. Update trustAuthOutgoing/Incoming with AES256 keys via netdom trust /... /Kerberos.",
+            hypothetical_impact: "RC4 is weaker than AES. Whoever recovers the trust key can forge tickets that cross the trust. This flag is used on trusts with non-Windows (MIT) Kerberos realms.",
+            remediation: "Confirm that both sides support AES. Add AES on both sides (on the Windows side of a realm trust: `ksetup /addenctypeattr <realm> AES256-CTS-HMAC-SHA1-96`), reset the trust password on both sides, and log on across the trust. Check with klist that the new cross-realm tickets use AES in every direction you need, because a logon alone can still succeed with RC4. Only then remove RC4.",
             mitre: &["T1558.001"],
             control_areas: &["ADP-25", "ADP-09"],
             kill_chain_phase: "privilege-escalation",
         },
         "T-SelectiveAuth" => CheckMeta {
             title: "Trust does not enforce selective authentication",
-            hypothetical_impact: "Users from the trusted forest can authenticate to any resource in the trusting forest by default — no allow-list.",
-            remediation: "Enable selective authentication on the trust. Grant Allowed-To-Authenticate per-computer to trusted forest users.",
+            hypothetical_impact: "Users from the trusted side can authenticate to every computer that the trust reaches — no allow-list.",
+            remediation: "List which users of the other side use which servers here. Give those groups 'Allowed to authenticate' on those computer objects first, then turn on selective authentication and test. In the other order, new logons across the trust fail until the right is granted.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-25"],
             kill_chain_phase: "lateral-movement",
         },
         "T-SidFiltering" => CheckMeta {
             title: "Trust does not enforce SID filtering",
-            hypothetical_impact: "Cross-forest attacker can inject SIDHistory entries with Tier-0 SIDs of the trusting forest → forest-wide DA via one compromise.",
-            remediation: "Enable SID filtering: netdom trust /... /Quarantine:Yes on external trusts, /EnableSIDHistory:No on forest trusts.",
+            hypothetical_impact: "An attacker who controls the trusted side can add SIDs of this domain to a ticket (sIDHistory) and act with those rights, up to DA. Forest trusts filter SIDs by default even without the quarantine flag that this check reads, so confirm the real state of a forest trust first.",
+            remediation: "Check first whether migrated users still reach resources through sIDHistory, and give their new accounts access. External trust: `netdom trust <TrustingDomain> /domain:<TrustedDomain> /Quarantine:Yes`. Forest trust: the same command with /EnableSIDHistory:No. Do not use /Quarantine:Yes on a forest trust: it accepts only SIDs from the directly trusted domain, so users from other domains of that forest lose access.",
             mitre: &["T1134.005"],
             control_areas: &["ADP-25", "ADP-22"],
             kill_chain_phase: "domain-dominance",
         },
         "T-TgtDelegation" => CheckMeta {
             title: "TGT delegation across forest trust enabled",
-            hypothetical_impact: "TGTs delegated cross-forest → account authenticating to compromised trusted-forest server has its TGT stolen → impersonate DA.",
-            remediation: "Disable TGT delegation on the trust: netdom trust /... /EnableTgtDelegation:No.",
+            hypothetical_impact: "TGTs of this forest's users can be forwarded to servers in the other forest that are trusted for unconstrained delegation. Whoever controls such a server can reuse them.",
+            remediation: "Confirm the current state first: DCs with the July 2019 or later updates already block this unless someone turned it back on. Check whether a service in the other forest still needs unconstrained delegation, and move it to constrained or resource-based delegation. Then block forwarding with `netdom trust <ThisForest> /domain:<OtherForest> /EnableTgtDelegation:No`. For this option the trusted side, whose users are protected, comes first.",
             mitre: &["T1550.002"],
             control_areas: &["ADP-25", "ADP-04"],
             kill_chain_phase: "domain-dominance",
         },
         "T-TransitiveExternal" => CheckMeta {
-            title: "External trust configured as transitive",
-            hypothetical_impact: "External trust transitivity extends the trust chain — Tier-0 in trusted domain reaches this one indirectly through intermediate forests.",
-            remediation: "External trusts should be non-transitive. If transitivity needed, upgrade to a forest trust with proper SID filtering.",
+            title: "Transitive trust that is not a forest trust",
+            hypothetical_impact: "A transitive trust that is not a forest trust can extend trust to domains behind the direct partner, so a compromise there can reach this domain indirectly.",
+            remediation: "Check the trust type first: a transitive Kerberos realm trust also appears here, and for that type `netdom trust <TrustingDomain> /domain:<Realm> /Transitive:No` limits it, once you know that nobody uses the realms behind the partner. For a trust with another AD domain, find out what it is for and who uses it. If only the direct partner is needed, plan a new non-transitive external trust; if the whole forest is needed, plan a forest trust with SID filtering. Test access before you remove the old trust.",
             mitre: &["T1078.002"],
             control_areas: &["ADP-25"],
             kill_chain_phase: "lateral-movement",
@@ -692,5 +692,76 @@ mod ws_ctrlmap_tests {
         assert!(u.title.is_empty());
         assert!(u.control_areas.is_empty());
         assert!(u.kill_chain_phase.is_empty());
+    }
+
+    /// The shipped half of this file. Scanning the source instead of walking `registry_ids()`
+    /// also covers entries that are not registry ids (`A-AnonLdap`, `A-AdminSdExclusion`, …).
+    fn shipped_source() -> &'static str {
+        include_str!("check_meta.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .expect("split always yields a first part")
+    }
+
+    /// Every `CVE-` token that is not `CVE-<4 digits>-<4+ digits>`, in any letter case.
+    fn malformed_cves(text: &str) -> Vec<String> {
+        let upper = text.to_ascii_uppercase();
+        upper
+            .match_indices("CVE-")
+            .filter_map(|(at, _)| {
+                let token: String = upper[at..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                    .collect();
+                let parts: Vec<&str> = token.split('-').collect();
+                let digits = |s: &str| s.chars().all(|c| c.is_ascii_digit());
+                let valid = parts.len() == 3
+                    && parts[1].len() == 4
+                    && digits(parts[1])
+                    && parts[2].len() >= 4
+                    && digits(parts[2]);
+                (!valid).then_some(token)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn malformed_cve_detector_accepts_only_real_shapes() {
+        for good in [
+            "(CVE-2025-53779).",
+            "CVE-2014-1812,",
+            "cve-2021-42278",
+            "no id",
+        ] {
+            assert!(malformed_cves(good).is_empty(), "rejected `{good}`");
+        }
+        for bad in [
+            "CVE-2024-BadSuccessor",
+            "CVE-2024-123",
+            "CVE-24-12345",
+            "CVE-2024",
+            "CVE-2024-1234x",
+            "cve-xxxx-1234",
+        ] {
+            assert_eq!(malformed_cves(bad).len(), 1, "accepted `{bad}`");
+        }
+    }
+
+    /// These texts ship in every HTML/JSON report, so a made-up CVE number is a false claim.
+    #[test]
+    fn texts_have_no_malformed_cve() {
+        let bad = malformed_cves(shipped_source());
+        assert!(bad.is_empty(), "malformed CVE ids in check texts: {bad:?}");
+    }
+
+    /// Lab account names must never reach a report. The name is assembled at compile time so
+    /// this test does not put it back into the source.
+    #[test]
+    fn texts_have_no_lab_account() {
+        let lab_account = concat!("lab", "user");
+        assert!(
+            !shipped_source().to_ascii_lowercase().contains(lab_account),
+            "a lab account name is in the check texts"
+        );
     }
 }
