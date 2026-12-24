@@ -165,3 +165,12 @@ dialog:not([open]){pointer-events:none}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .motion.intro .say h1{animation:arrive .7s cubic-bezier(.23,1,.32,1) .35s both}.motion.intro .say .what{animation:arrive .6s cubic-bezier(.23,1,.32,1) .55s both}.motion.intro .floor{animation:arrive .5s cubic-bezier(.23,1,.32,1) .7s both}
 @keyframes arrive{from{opacity:0;transform:translateY(12px)}}
+.intro.hell.opening .intro-film{opacity:1}.motion.intro.hell .view{animation:none}.intro.hell #stage{-webkit-mask:none;mask:none}.intro.hell .gates,.intro.hell:not(.slam) .say,.intro.hell:not(.wide) :is(.what,.floor>:not(.reel)){visibility:hidden}
+.intro.hell .gates polygon,.motion.intro.hell:not(.slam) .say h1,.motion.intro.hell:not(.wide) :is(.say .what,.floor>:not(.reel)){animation:none}.motion.intro.hell .floor{animation:none}
+.intro.hell:not(.slam) .hero:after{background:linear-gradient(#0b0e12d0,#0b0e1200 14%)}
+.intro.hell.slam .say h1{animation:hit .42s cubic-bezier(.16,1,.3,1) both}.motion.intro.hell.wide .say .what{animation-delay:0s}.motion.intro.hell.wide .floor>:not(.reel){animation:arrive .5s cubic-bezier(.23,1,.32,1) .1s both}
+@keyframes hit{from{opacity:0;transform:scale(1.09)}}
+.reel{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;gap:10px;pointer-events:auto}.reel[hidden],.reel:not(.on) .reel-skip,.zoom .reel{display:none}.reel .btn{cursor:pointer}.reel:not(.on) .reel-sound:not(:hover){background:#0c0e11b8;color:var(--ink);border-color:#8b9198}
+.tall .stage .intro-film{inset:-25% auto auto 19.5%;width:46.875%;height:125%}
+@media (max-width:900px){.hero:before,.hero:after{transition:opacity .45s}.intro.hell:not(.slam) .hero:before,.intro.hell:not(.wide) .hero:after{opacity:0}}
+@media (max-width:900px){.reel{top:auto;bottom:calc(100% + 12px);transform:none}.intro.hell:not(.wide) .reel{bottom:max(0px,720px - 100svh);left:0}.intro.hell:not(.wide) .reel-sound{flex:1}.reel .btn{padding:0 18px}:is(.wide,html:not(.hell)) .reel .t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}:is(.wide,html:not(.hell)) .reel-sound{width:48px;padding:0}.wide .reel-skip{display:none}}

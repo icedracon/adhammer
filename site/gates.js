@@ -6,27 +6,76 @@ const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&qu
 
 view.scrollLeft=(view.scrollWidth-view.clientWidth)*.38
 
-if(root.classList.contains('intro')){
-  const film=$('.intro-film'),wall=$('.wall'),born=performance.now();let over=false
-  const done=()=>{over=true;root.classList.remove('intro','lit','glow','opening')}
+const film=$('.intro-film'),reel=$('.reel'),[sound,skip]=reel.children;let over=true,run=0,shown=false
+const done=()=>{over=true;run++;reel.classList.remove('on');film.style.transition='opacity .5s';root.classList.remove('intro','lit','glow','opening','hell','slam','wide');caption()}
+const caption=()=>{sound.lastElementChild.textContent=over?(shown?'Replay with sound':'Play with sound'):film.muted?'Play with sound':'Mute'}
+document.addEventListener('click',e=>{if(!over&&e.target.closest('a[data-gate]'))done()},true)
+
+function drawn(){
+  const wall=$('.wall'),from=root.classList.contains('late')?performance.now():0,age=performance.now()-from,me=run;over=false
+  const gone=()=>over||me!==run
   root.classList.add('opening')
   film.addEventListener('playing',()=>film.classList.add('live'),{once:true})
-  film.addEventListener('ended',()=>{film.style.transition='opacity .5s';done()},{once:true});film.addEventListener('error',()=>still(),{once:true})
-  const drawn=new Promise(r=>setTimeout(r,Math.max(0,1350-born)))
+  film.addEventListener('ended',()=>gone()||done(),{once:true});film.addEventListener('error',()=>still(),{once:true})
+  const lines=new Promise(r=>setTimeout(r,Math.max(0,1350-age)))
   const still=async()=>{
-    if(over||root.classList.contains('glow'))return
+    if(gone()||root.classList.contains('glow'))return
     film.pause();film.removeAttribute('src');root.classList.add('glow')
-    const from=performance.now();await drawn;await wall.decode().catch(()=>{})
-    await new Promise(r=>setTimeout(r,Math.max(0,from+900-performance.now())));if(over)return
-    root.classList.add('lit');setTimeout(done,1000)
+    const t=performance.now();await lines;await wall.decode().catch(()=>{})
+    await new Promise(r=>setTimeout(r,Math.max(0,t+900-performance.now())));if(gone())return
+    root.classList.add('lit');setTimeout(()=>gone()||done(),1000)
   }
-  const late=setTimeout(still,Math.max(1300,(innerWidth<901?3300:2900)-born))
+  const late=setTimeout(still,Math.max(1300,(innerWidth<901?3300:2900)-age))
   film.addEventListener('canplay',async()=>{
-    await drawn;if(over||root.classList.contains('glow'))return
-    clearTimeout(late);root.classList.add('lit');setTimeout(()=>film.play().catch(still),450)
+    await lines;if(gone()||root.classList.contains('glow'))return
+    clearTimeout(late);root.classList.add('lit');setTimeout(()=>gone()||film.play().catch(still),450)
   },{once:true})
-  document.addEventListener('click',e=>{if(e.target.closest('a[data-gate]'))done()},{capture:true,once:true})
 }
+
+// The opening film: 3.8 s is the slam, 5.5 s the whole wall.
+// It fills the screen at first and shrinks onto the wall while the camera pulls back.
+const ease=(t,a,b)=>{const k=Math.min(1,Math.max(0,(t-a)/(b-a)));return k*k*(3-2*k)},mix=(a,b,k)=>a+(b-a)*k
+function frame(t){
+  const w=film.offsetWidth,h=film.offsetHeight,W=hero.clientWidth,H=hero.clientHeight,x=stage.offsetLeft+film.offsetLeft-view.scrollLeft,y=stage.offsetTop+film.offsetTop,tall=root.classList.contains('tall')
+  const s=Math.max(W/w,H/h),out=ease(t,1.75,2.87),k=ease(t,4.23,5.52),edge=(f,win,full)=>Math.min(full-win,Math.max(0,f))
+  const left=edge((tall?.5:mix(.53,.71,out))*w-W/s/2,W/s,w),top=edge((tall?.5-H/s/h/2:mix(.012,.91-H/s/h,out))*h,H/s,h)
+  film.style.transformOrigin='0 0';film.style.transform=`translate(${mix(-x-left*s,0,k)}px,${mix(-y-top*s,0,k)}px) scale(${mix(s,1,k)})`
+  film.style.webkitMaskImage=film.style.maskImage=!tall&&w<W-1&&k?`linear-gradient(90deg,rgb(0 0 0/${Math.max(0,1-k*7).toFixed(3)}),#000 14%,#000 86%,rgb(0 0 0/${Math.max(0,1-k*7).toFixed(3)}))`:'none'
+}
+function hell(loud){
+  const me=++run,gone=()=>over||me!==run;let began=false,stall
+  over=false;root.classList.toggle('tall',innerWidth<901);reel.hidden=false;reel.classList.add('on');root.classList.remove('slam','wide');root.classList.add('intro','hell','opening')
+  film.style.transition='';frame(0);film.muted=!loud;film.volume=.85;caption()
+  const small=innerWidth<901,q=small?'-s':'',src=`assets/gates/hell${q}.mp4`
+  if(film.getAttribute('src')!==src){film.poster=`assets/gates/hell-first${q}.avif`;film.preload='auto';film.src=src}else if(film.currentTime)film.currentTime=0
+  const fail=()=>{
+    if(gone())return
+    if(began||loud)return done()
+    run++;root.classList.remove('hell','tall');root.classList.add('late');reel.classList.remove('on');reel.hidden=true;film.style.transform='';film.style.webkitMaskImage=film.style.maskImage='';film.removeAttribute('src');wallFilm();drawn()
+  }
+  const late=setTimeout(fail,loud?15000:Math.max(1500,3800-performance.now()))
+  const watch=()=>{
+    if(gone()){film.pause();return}
+    const t=film.currentTime;frame(t)
+    root.classList.toggle('slam',t>=3.78);root.classList.toggle('wide',t>=5.35)
+    if(film.ended)return done()
+    requestAnimationFrame(watch)
+  }
+  const go=()=>{if(gone()||began)return;film.play().then(()=>{if(gone())return;began=shown=true;clearTimeout(late);watch()}).catch(fail)}
+  film.onerror=fail;film.onwaiting=()=>{clearTimeout(stall);stall=setTimeout(()=>{if(!gone()&&began&&film.readyState<3)fail()},2500)}
+  if(loud||small||film.readyState>3)go();else film.addEventListener('canplaythrough',go,{once:true})
+}
+sound.addEventListener('click',()=>{
+  if(!over&&!film.muted){film.muted=true;return caption()}
+  if(scrollY)scrollTo({top:0,behavior:'instant'})
+  hell(true)
+})
+skip.addEventListener('click',()=>{done();sound.focus({preventScroll:true})})
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!over&&root.classList.contains('hell'))done()})
+addEventListener('scroll',()=>{if(!over&&root.classList.contains('hell')&&scrollY>innerHeight*.5)done()},{passive:true})
+document.addEventListener('visibilitychange',()=>{if(!over&&root.classList.contains('hell'))document.hidden?film.pause():film.play().catch(()=>{})})
+if(root.classList.contains('hell'))hell(false);else if(root.classList.contains('intro'))drawn()
+if((innerWidth>900||innerWidth/hero.clientHeight<=.6)&&film.canPlayType('video/mp4')&&!root.classList.contains('late'))reel.hidden=false
 
 const dim=document.createElementNS('http://www.w3.org/2000/svg','path');dim.id='dim';dim.setAttribute('fill-rule','evenodd');$('.gates').prepend(dim)
 const W={Critical:1,High:.62,Medium:.38,Low:.2}
