@@ -7,7 +7,7 @@ mappable to whatever industry framework a downstream consumer prefers.
 
 The taxonomy is machine-enforced in two places:
 
-- `crates/report/src/check_meta.rs::CONTROL_AREAS` lists every valid code.
+- `crates/core/src/check_meta.rs::CONTROL_AREAS` lists every valid code.
 - A CI-gated test asserts every check in `adhammer_checks::registry()` carries
   at least one control-area code from this list and a valid kill-chain phase.
   A new check without both fails `cargo test`.
@@ -16,7 +16,7 @@ The taxonomy is machine-enforced in two places:
 
 Every check + attack also carries one **kill-chain phase**, using generic
 attacker-lifecycle terminology (no cert-body naming). Valid values are the
-strings in `crates/report/src/check_meta.rs::KILL_CHAIN_PHASES`:
+strings in `crates/core/src/check_meta.rs::KILL_CHAIN_PHASES`:
 
 - `enumeration` — read-only discovery, no bind required or one-shot low-priv
   bind (RootDSE, DNS zones, anonymous LDAP, PreWin2000 group, dSHeuristics).
@@ -191,7 +191,7 @@ persistence — old `krbtgt` hashes never expire until rotated twice.
 ### `ADP-29` — dMSA / BadSuccessor
 
 Server 2025's Delegated Managed Service Accounts and the `badSuccessor`
-inheritance abuse (CVE-2024-BadSuccessor).
+inheritance abuse (CVE-2025-53779).
 
 ### `ADP-30` — GPO Ownership / Creation Rights
 
@@ -206,7 +206,7 @@ via GPO startup scripts / scheduled-task deployment.
 To add a new code:
 
 1. Add the `ADP-NN` entry (with its short comment) to `CONTROL_AREAS` in
-   `crates/report/src/check_meta.rs`.
+   `crates/core/src/check_meta.rs`.
 2. Add a `### ADP-NN — <title>` section to this document.
 3. Reference the code from the relevant `CheckMeta` entries in the same file.
 

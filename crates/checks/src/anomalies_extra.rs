@@ -7,6 +7,7 @@
 
 use super::Check;
 use crate::util::{builtin_sid, domain_sid_with_rid, is_broad};
+use adhammer_core::check_meta::{describe, remediation};
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
 use adhammer_core::object::uac;
 use adhammer_core::sid::{rid, Sid};
@@ -77,7 +78,7 @@ impl Check for WeakPasswordPolicy {
             evidence,
             detail: "The default domain password policy allows weak or long-lived credentials, easing brute-force and spray attacks.".into(),
             impact: Some("Short minimum length + low complexity means accounts are crackable in hours from a single Kerberoast or AS-REP capture, and password-spray attacks succeed against multiple accounts before lockout fires.".into()),
-            remediation: "Enforce length >= 14, complexity on, a lockout threshold, and finite maximum password age.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -116,7 +117,7 @@ impl Check for DsHeuristics {
                 )],
                 detail: "The 7th dSHeuristics character is '2', permitting unauthenticated LDAP reads of the directory.".into(),
                 impact: Some("Unauthenticated attackers can enumerate the domain (users, groups, SPNs, policy) without a single credential, accelerating every subsequent attack path: Kerberoasting, targeting, deprovisioned-account reuse.".into()),
-                remediation: "Clear the anonymous-operations flag (set the 7th dSHeuristics character to 0).".into(),
+                remediation: remediation("A-AnonLdap").into(),
             });
         }
         // 16th character (dwAdminSDExMask) non-zero ⇒ groups excluded from AdminSDHolder.
@@ -138,8 +139,8 @@ impl Check for DsHeuristics {
                     ),
                 )],
                 detail: "dwAdminSDExMask is set, excluding operator groups from AdminSDHolder ACL propagation and weakening their protection.".into(),
-                impact: Some("Unauthenticated attackers can enumerate the domain (users, groups, SPNs, policy) without a single credential, accelerating every subsequent attack path: Kerberoasting, targeting, deprovisioned-account reuse.".into()),
-                remediation: "Reset the 16th dSHeuristics character to 0 unless the exclusion is justified.".into(),
+                impact: Some(describe("A-AdminSdExclusion").hypothetical_impact.into()),
+                remediation: remediation("A-AdminSdExclusion").into(),
             });
         }
         out
@@ -194,7 +195,7 @@ impl Check for PreWindows2000Compat {
             evidence,
             detail: "Everyone / Authenticated Users in this group grants near-anonymous read of sensitive attributes across the domain.".into(),
             impact: Some("Broad membership grants pre-auth anonymous read across the domain and can enable computer-account creation for RBCD chains.".into()),
-            remediation: "Remove Everyone/Authenticated Users from Pre-Windows 2000 Compatible Access.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -247,7 +248,7 @@ impl Check for ProtectedUsersUnused {
             evidence,
             detail: "Privileged accounts are not placed in Protected Users, so they remain exposed to credential theft (no RC4, no delegation, forced short TGT lifetime).".into(),
             impact: Some("Protected Users hardens membership against most credential-theft (no RC4 TGT, no unconstrained delegation, no NTLM). Empty = Tier-0 accounts remain vulnerable to Kerberoasting, PtH, and delegation abuse.".into()),
-            remediation: "Add Tier-0 accounts to Protected Users after validating compatibility.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -285,7 +286,7 @@ impl Check for GuestEnabled {
                 "An enabled Guest account provides an anonymous foothold and is rarely required."
                     .into(),
             impact: Some("Guest has no password and no auditing. An attacker with LAN access enumerates via SMB anonymous session, and any resource with Everyone/Authenticated permissions is reachable via a Guest logon.".into()),
-            remediation: "Disable the Guest account.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -331,7 +332,7 @@ impl Check for PasswordInDescription {
                      credentials any authenticated user can read over LDAP."
                 .into(),
             impact: Some("Any domain user reads the attribute and obtains the credential directly — no cracking, instant access as that account.".into()),
-            remediation: "Remove secrets from description/info; rotate the exposed password; store credentials in a vault.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -414,7 +415,7 @@ impl Check for WeakFineGrainedPolicy {
             evidence,
             detail: "A Password Settings Object overrides the domain policy for its target group with a short minimum length and/or no lockout — accounts under it are easier to spray or crack.".into(),
             impact: Some("Accounts governed by this PSO get weaker protection than the domain default — a targeted spray against that group succeeds where the domain policy would have blocked it.".into()),
-            remediation: "Set the PSO to length >= 14, complexity on, and a lockout threshold; verify its msDS-PSOAppliesTo target.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -476,7 +477,7 @@ impl Check for CleartextSecretAttr {
                      reversibly-encoded credential that any authenticated user can read over LDAP."
                 .into(),
             impact: Some("Any domain user reads the attribute and recovers the credential directly — no cracking. Common with directory-sync/SFU accounts that are also service accounts.".into()),
-            remediation: "Clear userPassword/unixUserPassword; rotate the exposed credential; store secrets in a vault, never in a readable LDAP attribute.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -517,7 +518,7 @@ impl Check for DomainReversiblePwd {
             )],
             detail: "The domain's pwdProperties has DOMAIN_PASSWORD_STORE_CLEARTEXT set — every account's password is stored reversibly encrypted in NTDS, a domain-wide cleartext-equivalent exposure.".into(),
             impact: Some("Anyone who dumps NTDS.dit (DCSync or offline extract) recovers EVERY user's plaintext password directly — no cracking. Worst-case credential exposure, and it applies to the whole domain rather than one account.".into()),
-            remediation: "Clear DOMAIN_PASSWORD_STORE_CLEARTEXT (0x10) from the default domain policy's pwdProperties, then force a domain-wide password reset.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }

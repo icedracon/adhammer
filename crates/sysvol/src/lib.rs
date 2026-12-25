@@ -13,6 +13,7 @@
 #![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 #![forbid(unsafe_code)]
 
+use adhammer_core::check_meta::remediation;
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
 use adhammer_core::secret_write::{write_secret_artifact, SecretArtifact};
 use adhammer_core::{Finding, SecretString};
@@ -199,7 +200,7 @@ pub fn finding(hits: &[GppHit]) -> Option<Finding> {
              local admin baked into a preferences deployment. Trivial credential theft from a \
              read-only foothold.".into(),
         ),
-        remediation: "Remove the offending GPP XML files, rotate the exposed credentials, and stop using GPP to set passwords (KB2962486).".into(),
+        remediation: remediation("A-GppPassword").into(),
     })
 }
 

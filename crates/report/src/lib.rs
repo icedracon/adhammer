@@ -217,12 +217,12 @@ fn cat_key(c: Category) -> &'static str {
     }
 }
 
-mod check_meta;
-pub use check_meta::describe as describe_check;
+use adhammer_core::check_meta;
+pub use adhammer_core::check_meta::describe as describe_check;
 // 1.4.7 WS-CTRLMAP: re-export the taxonomy declarations so downstream tooling (CLI
 // `coverage --standard areas|kill-chain` subcommand, WS-CLEAN-REPORT methodology
 // assertion, third-party consumers) can enumerate the valid tag universe.
-pub use check_meta::{CONTROL_AREAS, KILL_CHAIN_PHASES};
+pub use adhammer_core::check_meta::{CONTROL_AREAS, KILL_CHAIN_PHASES};
 
 /// WS-R2: one row of the coverage matrix — a registry check id and how many findings it
 /// produced this run (0 = the check ran and the directory is **clean** for that vector).

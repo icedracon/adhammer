@@ -2,6 +2,7 @@
 //! graph-backed rules (DCSync, Shadow Credentials) that consume the control-path layer.
 
 use super::Check;
+use adhammer_core::check_meta::remediation;
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
 use adhammer_core::object::uac;
 use adhammer_core::snapshot::Snapshot;
@@ -46,7 +47,7 @@ impl Check for AsrepRoastable {
             evidence,
             detail: "DONT_REQ_PREAUTH set: an unauthenticated attacker can request an AS-REP and crack it offline.".into(),
             impact: Some("An unauthenticated attacker requests an AS-REP for the account, cracks the encrypted timestamp offline, and logs in as the user. Common initial foothold — with weak passwords this is minutes; combined with any downstream privesc it becomes domain compromise.".into()),
-            remediation: "Remove the 'Do not require Kerberos preauthentication' flag; enforce AES; long passwords for any account that must keep it.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -93,7 +94,7 @@ impl Check for KerberoastableAdmin {
             evidence,
             detail: "Accounts holding an SPN can have a TGS requested by any authenticated user and cracked offline; these are also privileged.".into(),
             impact: Some("Any domain user requests a TGS for the account, cracks the encrypted portion offline, recovers the admin's plaintext password. Direct tier-0 compromise — the account is already privileged, so no further privesc is needed.".into()),
-            remediation: "Convert to gMSA, or set a 25+ char random password and force AES-only encryption.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -141,7 +142,7 @@ impl Check for UnconstrainedDelegation {
             evidence,
             detail: "TRUSTED_FOR_DELEGATION lets the host cache TGTs of any user that authenticates to it — coercible into DC compromise.".into(),
             impact: Some("Attacker with control of this host coerces a DC to authenticate to it (via any RPC coercion vector), then extracts the DC's TGT from LSASS. That TGT does DCSync → krbtgt hash → golden ticket → indefinite domain persistence.".into()),
-            remediation: "Remove unconstrained delegation; use constrained delegation with protocol transition only where required; add Tier-0 accounts to Protected Users.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -199,9 +200,9 @@ impl Check for DcsyncPath {
                 .map(|p| format!("{} (cost {})", p.render(), p.cost))
                 .collect(),
             evidence,
-            detail: "Control-path graph found principals one dangerous ACL edge away from Domain/Enterprise Admins or the domain head (DCSync-capable).".into(),
+            detail: "Control-path graph found principals one dangerous ACL edge away from Domain/Enterprise Admins or the domain head (DCSync-capable). Directory-sync and Exchange accounts can hold such a right by design: review them before you change anything, and protect them like Tier-0 accounts.".into(),
             impact: Some("Any compromised principal in the listed path can write the ACL, gain DCSync/GenericAll on Tier-0, extract the krbtgt hash, and forge a golden ticket. Cost=1 means one dangerous action away, not one hop of pivoting.".into()),
-            remediation: "Review the listed principals and remove unexpected ACEs (WriteDacl/GenericAll/Replication rights); re-apply the AdminSDHolder template where appropriate.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }
@@ -249,7 +250,7 @@ impl Check for ShadowCredentialsPath {
             evidence,
             detail: "Write access to msDS-KeyCredentialLink on a Tier-0 object lets an attacker register a key and PKINIT as that principal.".into(),
             impact: Some("Attacker writes msDS-KeyCredentialLink on the Tier-0 target, then PKINITs with the freshly-generated cert to obtain a TGT as that principal. Full impersonation of a Domain Admin without ever learning their password.".into()),
-            remediation: "Remove unexpected WriteProperty on msDS-KeyCredentialLink and audit AdminSDHolder inheritance on privileged accounts.".into(),
+            remediation: remediation(self.id()).into(),
         }]
     }
 }

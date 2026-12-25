@@ -473,10 +473,7 @@ async fn scan_impl(a: ScanArgs, checklist: &mut ui::StageChecklist) -> Result<()
                          DC's TGT, then DCSync. Full domain compromise from any authenticated user."
                             .into(),
                     ),
-                    remediation:
-                        "Disable HTTP web enrollment or require HTTPS + Extended Protection (EPA); \
-                         enforce SMB/LDAP signing to blunt the relay."
-                            .into(),
+                    remediation: adhammer_core::check_meta::remediation("A-Esc8").into(),
                     weight_bonus: 30,
                 });
             }

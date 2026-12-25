@@ -43,8 +43,7 @@ pub fn esc6(edit_flags: u32) -> Option<EscHit> {
         detail: format!(
             "CA EditFlags = 0x{edit_flags:08x} has EDITF_ATTRIBUTESUBJECTALTNAME2 set — any \
              enrollable template can be requested with an arbitrary SAN, so a low-priv user can \
-             obtain a cert as a Domain Admin. Remediation: clear the flag \
-             (`certutil -setreg policy\\EditFlags -EDITF_ATTRIBUTESUBJECTALTNAME2`) and restart the CA."
+             obtain a cert as a Domain Admin."
         ),
     })
 }
@@ -57,7 +56,7 @@ pub fn esc11(interface_flags: u32) -> Option<EscHit> {
         detail: format!(
             "CA InterfaceFlags = 0x{interface_flags:08x} lacks IF_ENFORCEENCRYPTICERTREQUEST — the \
              ICPR endpoint accepts unencrypted requests, so a coerced machine's NTLM can be relayed \
-             to it for a cert. Remediation: set IF_ENFORCEENCRYPTICERTREQUEST and restart the CA."
+             to it for a cert."
         ),
     })
 }
@@ -72,8 +71,7 @@ pub fn esc16(disable_extension_list: &str) -> Option<EscHit> {
             title: "ESC16: CA globally disables the SID security extension",
             detail: format!(
                 "CA DisableExtensionList contains {SZOID_NTDS_CA_SECURITY_EXT} — every issued cert \
-                 omits the SID binding, enabling weak certificate mapping / impersonation. \
-                 Remediation: remove the OID from DisableExtensionList and enforce strong mapping."
+                 omits the SID binding, enabling weak certificate mapping / impersonation."
             ),
         })
 }
@@ -94,9 +92,7 @@ pub fn esc12(ksp_provider: &str) -> Option<EscHit> {
              (kept available for unattended CA operation) and make the HSM sign a cert for an \
              arbitrary principal (→ forge a Domain Admin cert → full domain compromise). This is a \
              host-compromise precondition, not a directory-enrollment flaw, so it cannot be \
-             exploited remotely from AD. Remediation: tightly restrict and monitor interactive/admin \
-             logon on the CA; keep the YubiHSM auth key out of reach of low-privileged processes; \
-             keep YubiHSM2 firmware and client software patched."
+             exploited remotely from AD."
         ),
     })
 }
@@ -109,7 +105,8 @@ pub fn esc10(strong_binding: u32) -> Option<EscHit> {
         title: "ESC10: DC Kerberos certificate mapping not strongly enforced",
         detail: format!(
             "Kdc\\StrongCertificateBindingEnforcement = {strong_binding} ({}). A UPN/SAN cert can be \
-             mapped to a privileged account. Remediation: set it to 2 (Full) — KB5014754.",
+             mapped to a privileged account, unless the DC has the September 2025 or later updates: \
+             those ignore the value and always enforce strong mapping (KB5014754).",
             match strong_binding {
                 0 => "Disabled",
                 1 => "Compatibility",
@@ -129,8 +126,8 @@ pub fn esc10_absent() -> EscHit {
         detail:
             "Kdc\\StrongCertificateBindingEnforcement is absent. Its default is Compatibility \
              (exploitable) on Server 2016–2022 prior to the Feb-2025 enforcement, and Full (safe) \
-             on Server 2025 / enforced builds. Verify the DC's patch level; set it explicitly to 2 \
-             (Full) — KB5014754."
+             on Server 2025 / enforced builds. DCs with the September 2025 or later updates always enforce \
+             strong mapping, whatever the value (KB5014754)."
                 .into(),
     }
 }
@@ -184,8 +181,7 @@ fn esc7_from_sd(sd: &windows_sddl::SecurityDescriptor) -> Vec<EscHit> {
             detail: format!(
                 "{} is granted {right} on the CA. ManageCertificates lets it approve a pending \
                  request (issue a cert on any template → ESC1-style impersonation); ManageCA lets \
-                 it set EDITF_ATTRIBUTESUBJECTALTNAME2 (→ ESC6) or add itself as an officer. \
-                 Remediation: remove the ACE — restrict CA Administrators/Certificate Managers to Tier-0.",
+                 it set EDITF_ATTRIBUTESUBJECTALTNAME2 (→ ESC6) or add itself as an officer.",
                 ace.trustee
             ),
         });
@@ -206,7 +202,7 @@ pub fn esc7(sd_bytes: &[u8]) -> Vec<EscHit> {
                 id: "A-Esc7",
                 title: "ESC7: CA security descriptor grants unrestricted access",
                 detail: format!(
-                    "CA Security has a {kind} DACL, which grants unrestricted access rather than denying access. Any principal can exercise CA management rights. Remediation: install an explicit non-NULL DACL restricted to Tier-0 administrators."
+                    "CA Security has a {kind} DACL, which grants unrestricted access rather than denying access. Any principal can exercise CA management rights."
                 ),
             }]
         }
@@ -247,7 +243,7 @@ impl EscHit {
                 "A-Esc12" => "The CA signing key is YubiHSM2-backed. Any shell on the CA host recovers the stored HSM auth key and signs a certificate for an arbitrary principal — forge a Domain Admin cert without the CA key ever leaving the HSM. Escalation surface, gated on host access.".into(),
                 _ => "CA-side ESC registry misconfiguration — issued certificates or the enrollment RPC lack the hardening the ESC class covers, enabling downstream impersonation or CA takeover.".into(),
             }),
-            remediation: String::new(),
+            remediation: adhammer_core::check_meta::remediation(self.id).into(),
             weight_bonus: 20,
             exchange: Vec::new(),
         }

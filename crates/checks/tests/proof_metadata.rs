@@ -397,3 +397,74 @@ fn every_ldap_finding_gets_wire_proof_when_collector_recorded() {
         "expected ≥8 findings to receive synthesized wire proof; got {wired}. Fixture linkage broken."
     );
 }
+
+/// Every finding prints the reviewed fix steps for its id, never a second copy that can go stale.
+#[test]
+fn every_finding_uses_the_reviewed_fix_steps() {
+    let snap = kitchen_sink_snapshot();
+    let graph = ControlGraph::build(&snap);
+    for f in adhammer_checks::run_all(&snap, &graph) {
+        let reviewed = adhammer_core::check_meta::remediation(&f.id);
+        assert!(!reviewed.is_empty(), "no fix steps for finding `{}`", f.id);
+        assert_eq!(f.remediation, reviewed, "finding `{}`", f.id);
+    }
+}
+
+/// The snapshot above cannot trip every rule, so also check the source: each finding id that a
+/// rule can emit has fix steps, and no rule carries its own text.
+#[test]
+fn every_finding_id_in_the_source_has_fix_steps() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("readable source folder") {
+            let path = entry.expect("readable entry").path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    walk(&root.join("src"), &mut files);
+    walk(&root.join("../sysvol/src"), &mut files);
+
+    let mut ids: Vec<String> = adhammer_checks::registry_ids()
+        .into_iter()
+        .filter(|id| !matches!(*id, "A-DsHeuristics" | "A-AdcsEsc" | "A-AdcsCa"))
+        .map(String::from)
+        .collect();
+    for file in files {
+        let text = std::fs::read_to_string(&file).expect("readable source file");
+        let shipped = text.split("#[cfg(test)]").next().unwrap_or_default();
+        // rustfmt moves a long string to its own line, so compare without whitespace.
+        let dense: String = shipped.split_whitespace().collect();
+        assert!(
+            !dense.contains("remediation:\"") && !dense.contains("Remediation:"),
+            "{} has its own fix text; put it in check_meta::remediation",
+            file.display()
+        );
+        // String literals shaped like a finding id: `A-Esc1`, `P-ExchangeDomainWrite`, …
+        ids.extend(
+            shipped
+                .split('"')
+                .filter(|s| {
+                    s.len() > 3
+                        && matches!(s.as_bytes()[0], b'A' | b'P' | b'S' | b'T')
+                        && s.as_bytes()[1] == b'-'
+                        && s.as_bytes()[2].is_ascii_uppercase() // not a SID
+                        && s[2..]
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+                })
+                .map(String::from),
+        );
+    }
+    assert!(ids.len() > 80, "only {} ids found", ids.len());
+    for id in ids {
+        assert!(
+            !adhammer_core::check_meta::remediation(&id).is_empty(),
+            "no fix steps for finding id `{id}`"
+        );
+    }
+}

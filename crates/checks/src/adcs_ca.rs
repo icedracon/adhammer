@@ -185,7 +185,6 @@ impl Check for CaSideHygiene {
             weak,
             "An enterprise CA certificate is signed with a broken or deprecated algorithm. A collision or downgrade undermines every certificate the CA issues, including authentication certificates.",
             Some("Forged or collided CA-signed certificates authenticate as any principal."),
-            "Reissue the CA with a SHA-256 (or stronger) signature and retire the weak CA certificate from NTAuth and the trust stores.",
         );
         push(
             &mut out,
@@ -195,7 +194,6 @@ impl Check for CaSideHygiene {
             expiring,
             "An enterprise CA certificate is past, or within 90 days of, its notAfter date. An expired CA breaks enrollment and validation forest-wide and often triggers an emergency, change-controls-bypassing reissue.",
             Some("Expired CA chain breaks authentication and invites a rushed, unreviewed reissue."),
-            "Plan the CA renewal ahead of expiry under change control; keep the key where possible and re-publish the new CA certificate to NTAuth and AIA/CDP.",
         );
         push(
             &mut out,
@@ -205,7 +203,6 @@ impl Check for CaSideHygiene {
             foreign,
             "The NTAuthCertificates object holds a certificate that is not one of this forest's enterprise CAs. Any CA trusted for NTAuth can issue certificates that authenticate as any user in the forest.",
             Some("A foreign NTAuth CA can mint logon certificates for any forest principal."),
-            "Confirm every NTAuth entry is an intended enterprise CA; remove unknown or stale CA certificates with certutil -dspublish / PKView.",
         );
         push(
             &mut out,
@@ -215,7 +212,6 @@ impl Check for CaSideHygiene {
             esc8,
             "An enterprise CA is present. If it also exposes HTTP(S) web enrollment (certsrv) or the Certificate Enrollment Service without Extended Protection for Authentication, a coerced machine's NTLM can be relayed to it to enroll a client-authentication certificate. Web-enrollment reachability and EPA cannot be read over LDAP — this is a Validation-owed surface; confirm with the active EPA probe.",
             Some("NTLM relay to unprotected web enrollment yields a domain-auth certificate."),
-            "Disable web enrollment if unused; otherwise enforce HTTPS with Extended Protection for Authentication (channel binding) and require authenticated enrollment.",
         );
 
         out

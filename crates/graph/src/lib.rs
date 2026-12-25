@@ -180,6 +180,8 @@ pub struct Node {
 pub struct ControlGraph {
     g: DiGraph<Node, EdgeKind>,
     by_sid: HashMap<String, NodeIndex>,
+    /// The domain object's own SID. Its ACL means DCSync, not account takeover.
+    domain_sid: Option<Sid>,
 }
 
 impl ControlGraph {
@@ -193,6 +195,7 @@ impl ControlGraph {
         let mut cg = ControlGraph {
             g: DiGraph::new(),
             by_sid: HashMap::new(),
+            domain_sid: snap.domain.domain_sid.clone(),
         };
 
         // 1. one node per principal that has a SID.
@@ -209,7 +212,7 @@ impl ControlGraph {
                 continue;
             };
             cg.add_membership_edges(snap, o, &dst);
-            cg.add_acl_edges(o, &dst, schema);
+            cg.add_acl_edges(snap, o, &dst, schema);
             cg.add_rbcd_edge(o, &dst);
             cg.add_delegation_edges(snap, o, &dst);
             cg.add_sid_history_edges(snap, o, &dst);
@@ -330,23 +333,57 @@ impl ControlGraph {
         }
     }
 
-    fn add_acl_edges(&mut self, o: &AdObject, self_sid: &Sid, schema: &SchemaMap) {
+    fn add_acl_edges(&mut self, snap: &Snapshot, o: &AdObject, self_sid: &Sid, schema: &SchemaMap) {
         let Some(raw) = o.bin1("nTSecurityDescriptor") else {
             return;
         };
-        let Ok(sd) = windows_sddl::parse(raw) else {
+        let Ok(mut sd) = windows_sddl::parse(raw) else {
             return;
         };
+        // An inherit-only ACE applies to child objects, never to the object that carries it.
+        if let Some(dacl) = &mut sd.dacl {
+            dacl.aces.retain(|ace| ace.flags & INHERIT_ONLY_ACE == 0);
+        }
+        let on_domain = self.is_domain(self_sid);
         let target = self.node_for(self_sid.clone());
 
         // `ad_acl` owns the ACE→primitive semantics (deny ACEs yield nothing); we only
         // decide which trustees are worth a node.
         for grant in ad_acl::grants_with(&sd, schema) {
-            if grant.trustee_is_well_known() {
+            if is_expected_holder(snap, &grant.trustee) {
+                continue;
+            }
+            // Broad principals are noise on ordinary objects. On the domain object they mean
+            // that every account can DCSync, so there they stay.
+            let skip = if on_domain {
+                !leads_to_dcsync(grant.primitive)
+            } else {
+                grant.trustee_is_well_known()
+            };
+            if skip {
                 continue;
             }
             let src = self.node_for(grant.trustee.clone());
             self.g.add_edge(src, target, grant.primitive.into());
+        }
+    }
+
+    fn is_domain(&self, sid: &Sid) -> bool {
+        self.domain_sid.as_ref() == Some(sid)
+    }
+
+    /// The command for one hop. The generic commands for `GenericAll` and the like write RBCD
+    /// on the target, which means nothing on the domain object: there the right is DCSync.
+    fn hop_command(&self, edge: EdgeKind, from: &Node, to: &Node) -> Option<String> {
+        use ControlPrimitive as P;
+        if !self.is_domain(&to.sid) {
+            return edge.command(&from.label, &to.label);
+        }
+        match edge {
+            EdgeKind::Acl(P::GenericAll | P::AllExtendedRights | P::DcsyncGetChangesAll) => {
+                EdgeKind::Acl(P::DcsyncGetChangesAll).command(&from.label, &to.label)
+            }
+            _ => None,
         }
     }
 
@@ -433,7 +470,7 @@ impl ControlGraph {
             let from_label = self.g[cur].label.clone();
             let to_label = self.g[to].label.clone();
             steps.push(Step {
-                command: edge.command(&from_label, &to_label),
+                command: self.hop_command(edge, &self.g[cur], &self.g[to]),
                 from: from_label,
                 from_sid: self.g[cur].sid.to_string(),
                 edge: edge.name(),
@@ -563,8 +600,53 @@ fn is_domain_controller(o: &AdObject) -> bool {
     o.uac() & SERVER_TRUST_ACCOUNT != 0
 }
 
+/// `INHERIT_ONLY_ACE` (MS-DTYP 2.4.4.1).
+const INHERIT_ONLY_ACE: u8 = 0x08;
+
+/// Rights on the domain object that give DCSync, at once or after one write to its DACL.
+///
+/// Everything else on that object is left out on purpose: a default domain grants Key Admins a
+/// key-credential write there, and Get-Changes alone replicates no secrets. Get-Changes-All
+/// counts without its Get-Changes half, because the two can come from different groups.
+fn leads_to_dcsync(p: ControlPrimitive) -> bool {
+    use ControlPrimitive::*;
+    matches!(
+        p,
+        Owns | WriteDacl | WriteOwner | GenericAll | AllExtendedRights | DcsyncGetChangesAll
+    )
+}
+
+/// Trustees that hold control rights on a healthy domain by default and are not attackers:
+/// SYSTEM, SELF, Enterprise Domain Controllers, BUILTIN\Administrators, the CREATOR
+/// placeholders and, in a child domain, the forest root's Enterprise Admins.
+fn is_expected_holder(snap: &Snapshot, sid: &Sid) -> bool {
+    use adhammer_core::sid::rid;
+
+    match (sid.identifier_authority, sid.sub_authorities.as_slice()) {
+        (3, _) | (5, [9 | 10 | 18]) => return true,
+        (5, [32, r]) => return *r == rid::ADMINISTRATORS_BUILTIN,
+        _ => {}
+    }
+    // Only a forest root has an Enterprise Admins group. Without one in the snapshot this is a
+    // child domain, and a RID 519 from another domain is its forest root's.
+    let Some(own) = &snap.domain.domain_sid else {
+        return false;
+    };
+    if sid.rid() != Some(rid::ENTERPRISE_ADMINS) {
+        return false;
+    }
+    let mut own_ea = own.clone();
+    own_ea.sub_authorities.push(rid::ENTERPRISE_ADMINS);
+    *sid != own_ea && snap.by_sid(&own_ea).is_none()
+}
+
 fn is_tier0(snap: &Snapshot, sid: &Sid) -> bool {
     use adhammer_core::sid::rid;
+
+    // The domain object: whoever controls it can replicate every secret in the domain.
+    if snap.domain.domain_sid.as_ref() == Some(sid) {
+        return true;
+    }
 
     // A domain controller's *computer account* is Tier-0 by definition — it holds the
     // replication rights. Its RID is an ordinary one, so the RID table below never catches it.

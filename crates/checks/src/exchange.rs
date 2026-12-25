@@ -10,6 +10,7 @@
 //! passive findings (status `observed`), never live-validated.
 
 use super::Check;
+use adhammer_core::check_meta::remediation;
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
 use adhammer_core::sid::Sid;
 use adhammer_core::snapshot::Snapshot;
@@ -86,7 +87,7 @@ impl Check for ExchangePrivilege {
                 detail: "Organization Management, Exchange Windows Permissions and Exchange Trusted Subsystem are Tier-0-adjacent: through Exchange's historical AD permissions a member can often reach domain compromise. These groups are frequently unmonitored.".into(),
                 evidence: mem_ev,
                 impact: Some("A member of these groups is within reach of Domain Admin via the Exchange permission model (for example PrivExchange / WriteDACL-to-DCSync).".into()),
-                remediation: "Treat these as Tier-0: minimise membership, apply Microsoft's Exchange split-permissions model, and monitor changes.".into(),
+                remediation: remediation("P-ExchangePrivGroup").into(),
                 weight_bonus: 0,
                 exchange: Vec::new(),
             });
@@ -133,7 +134,7 @@ impl Check for ExchangePrivilege {
                             detail: "An Exchange security group holds WriteDACL/WriteOwner/GenericAll/GenericWrite on the domain object. A member can rewrite the domain DACL to grant itself the DS-Replication rights and run DCSync — the classic PrivExchange escalation.".into(),
                             evidence: ev,
                             impact: Some("A member of the Exchange group grants itself DCSync and dumps every credential in the domain, including krbtgt.".into()),
-                            remediation: "Remove the Exchange group's write access to the domain head; apply Microsoft's Exchange split/shared-permissions hardening and reset the domain DACL to the AdminSDHolder template.".into(),
+                            remediation: remediation("P-ExchangeDomainWrite").into(),
                             weight_bonus: 0,
                             exchange: Vec::new(),
                         });

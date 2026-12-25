@@ -5,6 +5,7 @@
 //! Policy and Default Domain Controllers Policy — so we never false-positive on an
 //! unlinked or test GPO. GptTmpl.inf is normally UTF-16LE with a BOM.
 
+use adhammer_core::check_meta::remediation;
 use adhammer_core::finding::{mitre, Category, Evidence, Severity};
 use adhammer_core::Finding;
 use std::collections::HashMap;
@@ -105,7 +106,7 @@ fn int(map: &HashMap<String, String>, suffix: &str) -> Option<i64> {
 /// Derive findings from the merged default-policy registry values.
 pub fn policy_findings(map: &HashMap<String, String>) -> Vec<Finding> {
     let mut out = Vec::new();
-    let f = |id: &str, title: String, sev, detail: &str, impact: &str, rem: &str, val: String| {
+    let f = |id: &str, title: String, sev, detail: &str, impact: &str, val: String| {
         Finding {
         id: id.into(),
         title,
@@ -132,7 +133,7 @@ pub fn policy_findings(map: &HashMap<String, String>) -> Vec<Finding> {
         detail: detail.into(),
         // WS-PROOF-70 contract — every emitter, not just registry() checks, must ship impact.
         impact: Some(impact.into()),
-        remediation: rem.into(),
+        remediation: remediation(id).into(),
     }
     };
 
@@ -142,7 +143,7 @@ pub fn policy_findings(map: &HashMap<String, String>) -> Vec<Finding> {
             out.push(f("A-NtlmV1", "LM/NTLMv1 authentication permitted".into(), Severity::High,
                 "LmCompatibilityLevel < 3 lets clients/DCs accept LM and NTLMv1, which are trivially crackable and relayable.",
                 "Attacker captures an LM/NTLMv1 challenge-response and cracks it near-instantly (LM's 7-char split + no salt); resulting hash pivots or relays to any NTLM-accepting service in the domain.",
-                "Set LmCompatibilityLevel to 5 (send NTLMv2 only, refuse LM & NTLM).", format!("LmCompatibilityLevel = {l}")));
+                format!("LmCompatibilityLevel = {l}")));
         } else if l < 5 {
             out.push(f(
                 "A-NtlmWeak",
@@ -150,7 +151,6 @@ pub fn policy_findings(map: &HashMap<String, String>) -> Vec<Finding> {
                 Severity::Medium,
                 "LmCompatibilityLevel < 5 still accepts downgraded NTLM in some paths.",
                 "Downgraded NTLMv1 still available in some negotiation paths — an attacker who forces the downgrade recovers cleartext-equivalent credentials.",
-                "Set LmCompatibilityLevel to 5.",
                 format!("LmCompatibilityLevel = {l}"),
             ));
         }
@@ -161,7 +161,6 @@ pub fn policy_findings(map: &HashMap<String, String>) -> Vec<Finding> {
             out.push(f("A-LdapSigning", "LDAP server signing not required".into(), Severity::High,
                 "LDAPServerIntegrity < 2 allows unsigned LDAP binds, enabling NTLM relay to LDAP (e.g. to AD CS / RBCD).",
                 "A coerced machine's NTLM is relayed to this DC over LDAP — attacker writes msDS-AllowedToActOnBehalfOfOtherIdentity (RBCD) or plants a Shadow Credential on Tier-0, then PKINITs for a DA TGT.",
-                "Set 'Domain controller: LDAP server signing requirements' to Require signing (LDAPServerIntegrity=2).",
                 format!("LDAPServerIntegrity = {v}")));
         }
     }
@@ -170,14 +169,13 @@ pub fn policy_findings(map: &HashMap<String, String>) -> Vec<Finding> {
         out.push(f("A-SmbSigning", "SMB signing not required (server)".into(), Severity::High,
             "RequireSecuritySignature=0 lets attackers relay/tamper with SMB, a prerequisite for many NTLM-relay chains.",
             "Coerced NTLM (PetitPotam, PrinterBug, DFSCoerce) is relayable to this host over SMB — attacker gains file-server or LSA-secret read, or pivots via SCM to code exec.",
-            "Require SMB signing on servers (and DCs) via the default policy.", "LanManServer RequireSecuritySignature = 0".into()));
+            "LanManServer RequireSecuritySignature = 0".into()));
     }
     // NoLMHash: 1 = do not store LM hash.
     if int(map, r"\lsa\nolmhash") == Some(0) {
         out.push(f("A-LmHashStored", "LM hashes stored in the directory".into(), Severity::Medium,
             "NoLMHash=0 stores weak LM hashes for account passwords, crackable near-instantly.",
             "Anyone who dumps NTDS.dit (DCSync or offline extract) gets LM hashes for every account — cracked to plaintext in seconds/minutes on modern GPUs.",
-            "Set 'Network security: Do not store LAN Manager hash value' (NoLMHash=1) and reset passwords.",
             "NoLMHash = 0".into()));
     }
     // Netlogon secure channel (Zerologon-adjacent).
@@ -185,7 +183,7 @@ pub fn policy_findings(map: &HashMap<String, String>) -> Vec<Finding> {
         out.push(f("A-NetlogonSeal", "Netlogon secure channel signing/sealing not enforced".into(), Severity::High,
             "RequireSignOrSeal=0 weakens the Netlogon secure channel, part of the exposure surface around CVE-2020-1472 (Zerologon).",
             "Unsigned/unsealed Netlogon leaves the DC exposed to the Zerologon (CVE-2020-1472) family: unauthenticated attacker resets the DC machine-account password and DCSyncs the domain.",
-            "Require Netlogon secure channel signing/sealing and apply DC enforcement updates.", "Netlogon RequireSignOrSeal = 0".into()));
+            "Netlogon RequireSignOrSeal = 0".into()));
     }
     out
 }
