@@ -1,1 +1,0 @@
-for(const b of document.querySelectorAll('.copy'))b.onclick=async()=>{const c=b.parentNode.querySelector('code');try{await navigator.clipboard.writeText(c.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(c);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1600)}

@@ -5,6 +5,13 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- Every report format now shows the evidence status of each finding (Observed, Validated, Validation owed). Before, only JSON did. HTML also explains the three statuses above the findings. A new test compares HTML, Markdown, text, XLSX and NDJSON with JSON.
+
+### Changed
+- XLSX: the Findings sheet has a new `evidence_status` column after `severity`, so the columns after it move one place to the right. Read them by header name.
+- NDJSON: each finding object has a new `status` field with the same value as in JSON.
+
 ### Fixed
 - Check notes in the HTML/JSON reports: the badSuccessor note printed a CVE number that does not exist (now CVE-2025-53779), and one note printed a sample account name and password (removed).
 - The same notes were read against each check's code. Notes that described a different test than the one that runs are corrected (for example `A-CleartextSecret`, `P-BroadInTier0`, `P-Rbcd`), and fix steps now start with what to check and are in an order that does not stop a service or lock anyone out. Tests reject malformed CVE numbers and lab account names in these texts.
