@@ -1,6 +1,6 @@
 {
   "public_note": "Public sample · validation commands removed · forest administrator group labeled by RID. The long notes of the check coverage are left out; the guide explains every check.",
-  "tool": "adhammer 1.7.2",
+  "tool": "adhammer 1.8.0",
   "schema_version": 1,
   "domain": "DC=corp,DC=local",
   "total_score": 562,
@@ -30,7 +30,7 @@
         "Helpdesk → [AddMember] → IT-Ops → [MemberOf] → Domain Admins (cost 1)",
         "alice → [MemberOf] → Helpdesk → [AddMember] → IT-Ops → [MemberOf] → Domain Admins (cost 1)"
       ],
-      "detail": "Control-path graph found principals one dangerous ACL edge away from domain or forest administrators or the domain head (DCSync-capable).",
+      "detail": "Control-path graph found principals one dangerous ACL edge away from domain or forest administrators or the domain head (DCSync-capable). Directory-sync and Exchange accounts can hold such a right by design: review them before you change anything, and protect them like Tier-0 accounts.",
       "evidence": [
         {
           "source": "ControlGraph path IT-Ops → Domain Admins (cost 0)",
@@ -46,7 +46,7 @@
         }
       ],
       "impact": "Any compromised principal in the listed path can write the ACL, gain DCSync/GenericAll on Tier-0, extract the krbtgt hash, and forge a golden ticket. Cost=1 means one dangerous action away, not one hop of pivoting.",
-      "remediation": "Review the listed principals and remove unexpected ACEs (WriteDacl/GenericAll/Replication rights); re-apply the AdminSDHolder template where appropriate.",
+      "remediation": "Follow the finding evidence and find out why each right was granted: directory-sync and Exchange accounts can hold rights on the domain object on purpose, and removing them stops the sync or the mail system. DCSync needs 'Replicating Directory Changes' as well as 'Replicating Directory Changes All', so check both. Save a copy of the current ACL, then remove only the ACEs that nobody needs. Treat every account that must keep the right as Tier-0.",
       "weight_bonus": 24,
       "status": "observed"
     },
@@ -72,7 +72,7 @@
         }
       ],
       "impact": "Any domain user requests a TGS for the account, cracks the encrypted portion offline, recovers the admin's plaintext password. Direct tier-0 compromise — the account is already privileged, so no further privesc is needed.",
-      "remediation": "Convert to gMSA, or set a 25+ char random password and force AES-only encryption.",
+      "remediation": "Prepare a gMSA or a dedicated low-privilege account. In one maintenance window, switch the service to it and move the SPN there from the privileged account, then test Kerberos logons. Until then, set a random password of at least 25 characters and update the service at the same time.",
       "weight_bonus": 10,
       "status": "observed"
     },
@@ -98,7 +98,7 @@
         }
       ],
       "impact": "Attacker with control of this host coerces a DC to authenticate to it (via any RPC coercion vector), then extracts the DC's TGT from LSASS. That TGT does DCSync → krbtgt hash → golden ticket → indefinite domain persistence.",
-      "remediation": "Remove unconstrained delegation; use constrained delegation with protocol transition only where required; add Tier-0 accounts to Protected Users.",
+      "remediation": "Find out which services on each host rely on delegation, and to which back ends. Set up constrained delegation or RBCD for exactly those services and test it, then clear TRUSTED_FOR_DELEGATION. Mark Tier-0 user accounts 'sensitive and cannot be delegated'.",
       "weight_bonus": 10,
       "status": "observed"
     },
@@ -124,7 +124,7 @@
         }
       ],
       "impact": "An unauthenticated attacker requests an AS-REP for the account, cracks the encrypted timestamp offline, and logs in as the user. Common initial foothold — with weak passwords this is minutes; combined with any downstream privesc it becomes domain compromise.",
-      "remediation": "Remove the 'Do not require Kerberos preauthentication' flag; enforce AES; long passwords for any account that must keep it.",
+      "remediation": "Check whether an application needs this setting (usually an old non-Windows Kerberos client). Where none does, clear 'Do not require Kerberos preauthentication' (DONT_REQ_PREAUTH). If an account must keep it, give it a long random password and few rights, and alert on Event ID 4768 with pre-authentication type 0.",
       "weight_bonus": 5,
       "status": "observed"
     },
@@ -150,7 +150,7 @@
         }
       ],
       "impact": "Members of these groups (Backup Operators, Server Operators, Print Operators, Account Operators, DnsAdmins, etc.) can escalate to Domain Admin via well-documented paths (SeBackupPrivilege dumps SAM, DnsAdmin ServerLevelPluginDll, etc.). Any account here should be treated as Tier-0.",
-      "remediation": "Empty these groups; use just-in-time membership for the rare legitimate operation.",
+      "remediation": "For each member, find out what uses the membership: backup jobs, print servers and DNS administration often depend on it. Give those uses a narrower delegated right and test them, then remove the member. Keep Schema Admins empty between planned schema changes.",
       "weight_bonus": 5,
       "status": "observed"
     },
@@ -176,7 +176,7 @@
         }
       ],
       "impact": "EoL OSes miss every security patch since their EoL date. Local privilege escalation via known unpatched CVEs, protocol downgrade (SMBv1, RC4-only), and no support for modern Kerberos/RPC hardening.",
-      "remediation": "Decommission or isolate; where unavoidable, apply ESU and segment the network.",
+      "remediation": "List what each system does and plan its replacement. Until then, isolate it in its own network segment, use Extended Security Updates where they are offered, and never log on to it with privileged accounts. The check goes by OS name (2000, XP, 2003, Vista, 2008, 7, 2012): systems that receive extended updates also appear, and Windows 8 and 8.1 do not.",
       "weight_bonus": 3,
       "status": "observed"
     },
@@ -198,11 +198,11 @@
       "evidence": [
         {
           "source": "LDAP CN=krbtgt,CN=Users,DC=corp,DC=local:pwdLastSet",
-          "value": "pwdLastSet=134062560000000000 FILETIME (~420 days ago, ≥180)"
+          "value": "pwdLastSet=134063424000000000 FILETIME (~420 days ago, ≥180)"
         }
       ],
       "impact": "The krbtgt hash signs every Kerberos TGT. If an attacker recovered it more than one rotation ago (via DCSync or NTDS dump), all TGTs they forge remain valid: golden-ticket persistence that survives password resets.",
-      "remediation": "Rotate the krbtgt password twice (with >10h between rotations) using the Microsoft reset script.",
+      "remediation": "Check that replication is healthy on every DC. Reset the krbtgt password once, wait until the change has replicated and at least 10 hours have passed (longer if the maximum ticket lifetime is longer), then reset it a second time. Two fast resets make valid tickets fail across the domain. Repeat on a schedule, for example every 180 days.",
       "weight_bonus": 0,
       "status": "observed"
     },
@@ -233,7 +233,7 @@
         }
       ],
       "impact": "Attacker coerces the admin to authenticate to a delegation-enabled host, captures the TGT, and replays it — Tier-0 access without the password.",
-      "remediation": "Set 'account is sensitive and cannot be delegated' (UAC NOT_DELEGATED) on Tier-0 accounts, or add them to Protected Users.",
+      "remediation": "Check that no service relies on delegating these accounts, then set 'Account is sensitive and cannot be delegated' (NOT_DELEGATED, 0x100000) on Tier-0 user accounts. Protected Users also blocks delegation, but it changes more than that: pilot it first.",
       "weight_bonus": 6,
       "status": "observed"
     },
@@ -264,7 +264,7 @@
         }
       ],
       "impact": "Attacker Kerberoasts the account, cracks a weak password offline in minutes-to-hours, and logs in as the service account — often a foothold for further privilege escalation.",
-      "remediation": "Use gMSA or 25+ char random passwords, enforce AES-only, and remove unused SPNs.",
+      "remediation": "Move services to gMSAs where they support it. Otherwise set a random password of at least 25 characters and update the service in the same change window. Limit the account to AES only after that reset, and only if the service supports AES. Remove SPNs that no service uses.",
       "weight_bonus": 4,
       "status": "observed"
     },
@@ -295,7 +295,7 @@
         }
       ],
       "impact": "The password never rotates, so once cracked or captured (Kerberoast, NTDS dump, historical breach) it remains valid indefinitely. Privileged accounts are the highest-value targets; DONT_EXPIRE_PASSWORD on any is a persistence gift.",
-      "remediation": "Remove DONT_EXPIRE_PASSWORD from privileged accounts; migrate service accounts to gMSA.",
+      "remediation": "Find out whether a service or task uses the account, and move services to gMSAs. Change the password and update whatever uses it first, then clear DONT_EXPIRE_PASSWORD. In the other order, a password older than the maximum age expires at once and can stop a service.",
       "weight_bonus": 4,
       "status": "observed"
     },
@@ -313,7 +313,7 @@
       "affected": [
         "DC=corp,DC=local"
       ],
-      "detail": "A non-zero quota lets any authenticated user create computer accounts — a prerequisite for RBCD and noPac (CVE-2021-42278/87) style attacks.",
+      "detail": "A non-zero quota lets any authenticated user create computer accounts — a prerequisite for RBCD and noPac (CVE-2021-42278 and CVE-2021-42287) style attacks.",
       "evidence": [
         {
           "source": "LDAP domain root:ms-DS-MachineAccountQuota",
@@ -321,7 +321,7 @@
         }
       ],
       "impact": "Any authenticated user can create up to that many computer objects, then abuse RBCD (msDS-AllowedToActOnBehalfOfOtherIdentity) via the newly-created machine account to impersonate any user against any service the machine controls, including Tier-0.",
-      "remediation": "Set ms-DS-MachineAccountQuota to 0 and delegate computer-join to a dedicated group.",
+      "remediation": "Give a specific group the right to create computer objects and test a domain join with it. Then set ms-DS-MachineAccountQuota to 0.",
       "weight_bonus": 0,
       "status": "observed"
     },
@@ -352,7 +352,7 @@
         }
       ],
       "impact": "TGS tickets for these accounts are encrypted with RC4-HMAC (MD4 of NT hash). Kerberoasting cracks them ~10x faster than AES-encrypted tickets, and unpatched RC4 downgrade lets an attacker force RC4 for any account.",
-      "remediation": "Set msDS-SupportedEncryptionTypes to AES128+AES256 (0x18) on service accounts and DCs.",
+      "remediation": "Check that the service supports AES. In one maintenance window, reset the account password so that AES keys exist, and update the service and any keytab with it. Then set msDS-SupportedEncryptionTypes to 0x18 (AES128 + AES256), and watch Event ID 4769 for RC4 tickets and failures.",
       "weight_bonus": 0,
       "status": "observed"
     },
@@ -382,7 +382,7 @@
         }
       ],
       "impact": "Protected Users hardens membership against most credential-theft (no RC4 TGT, no unconstrained delegation, no NTLM). Empty = Tier-0 accounts remain vulnerable to Kerberoasting, PtH, and delegation abuse.",
-      "remediation": "Add Tier-0 accounts to Protected Users after validating compatibility.",
+      "remediation": "Pilot with one or two admin accounts, and reset old passwords first so that AES keys exist. Then add the other human Tier-0 accounts. Never add service or computer accounts, and keep one tested break-glass account outside. Needs DFL ≥ 2012 R2 for the DC-side protection.",
       "weight_bonus": 0,
       "status": "observed"
     },
@@ -404,11 +404,11 @@
       "evidence": [
         {
           "source": "LDAP CN=frank,OU=Staff,DC=corp,DC=local:lastLogonTimestamp",
-          "value": "134198208000000000 (263d ago, > 180d inactivity threshold)"
+          "value": "134199072000000000 (263d ago, > 180d inactivity threshold)"
         }
       ],
       "impact": "Stale accounts with valid credentials are the easiest lateral-movement path. They're rarely monitored, their passwords are old (crackable), and they may hold group memberships whose relevance the owners have forgotten.",
-      "remediation": "Disable or remove accounts unused beyond the inactivity threshold.",
+      "remediation": "Computer and disabled accounts are counted here too: handle computers as described for S-StaleComputers. For people and services, ask the owner or manager first: some work rarely or are on long leave, and lastLogonTimestamp can be up to 14 days behind. Disable the account, wait (for example 30 days), then delete it. Never delete built-in accounts such as krbtgt or Guest.",
       "weight_bonus": 0,
       "status": "observed"
     }
@@ -693,7 +693,7 @@
     {
       "id": "P-Rbcd",
       "findings": 0,
-      "title": "Resource-Based Constrained Delegation writeable",
+      "title": "Resource-based constrained delegation open to a broad principal",
       "mitre": [
         "T1550.003"
       ],
@@ -755,7 +755,7 @@
     {
       "id": "P-BroadInTier0",
       "findings": 0,
-      "title": "Non-admin user in Tier-0 group",
+      "title": "Broad principal in a Tier-0 group",
       "mitre": [
         "T1078.002"
       ],
@@ -780,7 +780,7 @@
     {
       "id": "P-AdminNotProtected",
       "findings": 0,
-      "title": "Administrator not in Protected Users",
+      "title": "Privileged accounts missing from Protected Users",
       "mitre": [
         "T1550.002"
       ],
@@ -793,7 +793,7 @@
     {
       "id": "P-ForeignInPriv",
       "findings": 0,
-      "title": "Cross-forest principal in privileged group",
+      "title": "Foreign security principal in a privileged group",
       "mitre": [
         "T1078.002"
       ],
@@ -806,7 +806,7 @@
     {
       "id": "P-ComputerInPriv",
       "findings": 0,
-      "title": "Computer account in a Tier-0 group",
+      "title": "Computer or managed service account in a Tier-0 group",
       "mitre": [
         "T1078.002"
       ],
@@ -943,7 +943,7 @@
     {
       "id": "A-DsHeuristics",
       "findings": 0,
-      "title": "dSHeuristics anonymous LDAP bind allowed",
+      "title": "dSHeuristics allows anonymous LDAP or weakens AdminSDHolder",
       "mitre": [
         "T1087.002"
       ],
@@ -956,7 +956,7 @@
     {
       "id": "A-PreWin2000",
       "findings": 0,
-      "title": "Pre-Windows 2000 Compatible Access has Anonymous or Everyone",
+      "title": "Pre-Windows 2000 Compatible Access has a broad member",
       "mitre": [
         "T1087.002"
       ],
@@ -994,7 +994,7 @@
     {
       "id": "A-PasswordInDescription",
       "findings": 0,
-      "title": "User description contains apparent password",
+      "title": "User description or info contains an apparent password",
       "mitre": [
         "T1552.001"
       ],
@@ -1006,7 +1006,7 @@
     {
       "id": "A-WeakFgpp",
       "findings": 0,
-      "title": "Fine-Grained Password Policy weaker than default",
+      "title": "Fine-grained password policy with weak settings",
       "mitre": [
         "T1110.003"
       ],
@@ -1018,9 +1018,9 @@
     {
       "id": "A-CleartextSecret",
       "findings": 0,
-      "title": "Cleartext secret in SYSVOL / GPP cpassword",
+      "title": "Password stored in userPassword or unixUserPassword",
       "mitre": [
-        "T1552.006"
+        "T1552"
       ],
       "control_areas": [
         "ADP-06"
@@ -1030,7 +1030,7 @@
     {
       "id": "A-DomainReversiblePwd",
       "findings": 0,
-      "title": "Domain policy stores all passwords with reversible encryption",
+      "title": "Domain policy stores new passwords with reversible encryption",
       "mitre": [
         "T1552.001"
       ],
@@ -1043,7 +1043,7 @@
     {
       "id": "A-AdcsEsc",
       "findings": 0,
-      "title": "Multiple AD CS ESC misconfigurations",
+      "title": "AD CS template and CA object misconfigurations (ESC1-5, 9, 13-15, 17)",
       "mitre": [
         "T1649"
       ],
@@ -1119,7 +1119,7 @@
     {
       "id": "T-TransitiveExternal",
       "findings": 0,
-      "title": "External trust configured as transitive",
+      "title": "Transitive trust that is not a forest trust",
       "mitre": [
         "T1078.002"
       ],
@@ -1155,7 +1155,7 @@
     {
       "id": "S-OldPassword",
       "findings": 0,
-      "title": "User account passwords not rotated in >2 years",
+      "title": "Account passwords not changed in >2 years",
       "mitre": [
         "T1078.002"
       ],
@@ -1180,7 +1180,7 @@
     {
       "id": "S-MachinePwAge",
       "findings": 0,
-      "title": "Machine account password not rotated in >90 days",
+      "title": "Machine account password not rotated in >180 days",
       "mitre": [
         "T1550.002"
       ],
@@ -1206,7 +1206,7 @@
     {
       "id": "S-DuplicateSpn",
       "findings": 0,
-      "title": "Duplicate SPN on two accounts",
+      "title": "Duplicate SPN on two or more accounts",
       "mitre": [
         "T1558.003"
       ],
@@ -1244,7 +1244,7 @@
     {
       "id": "A-FunctionalLevel",
       "findings": 0,
-      "title": "Domain / forest functional level obsolete",
+      "title": "Domain functional level below Windows Server 2016",
       "mitre": [
         "T1078.002"
       ],
@@ -1270,7 +1270,7 @@
     {
       "id": "S-NeverLoggedOn",
       "findings": 0,
-      "title": "Accounts that have never logged on",
+      "title": "Enabled accounts created >90 days ago with no recorded logon",
       "mitre": [
         "T1078.002"
       ],
@@ -1309,7 +1309,7 @@
     {
       "id": "P-DefaultAdminActive",
       "findings": 0,
-      "title": "Built-in Administrator account is active",
+      "title": "Built-in Administrator (RID 500) used in the last 30 days",
       "mitre": [
         "T1078.002"
       ],
@@ -1320,5 +1320,5 @@
       "kill_chain_phase": "initial-access"
     }
   ],
-  "bh_svg": "<svg class=\"bh-graph\" role=\"img\" aria-label=\"Principal graph\" viewBox=\"0 0 960 540\" xmlns=\"http://www.w3.org/2000/svg\"><defs><marker id=\"bh-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"currentColor\"/></marker></defs><g id=\"bh-scene\"><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-516\" x1=\"102\" y1=\"270\" x2=\"606\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>DC01$ → Domain Controllers : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1002\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" x1=\"232\" y1=\"270\" x2=\"102\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>SRV-FILE01$ → DC01$ : UnconstrainedDelegation</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1202\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-512\" x1=\"610\" y1=\"270\" x2=\"480\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>IT-Ops → Domain Admins : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-512\" x1=\"228\" y1=\"270\" x2=\"480\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Domain Admins : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-513\" x1=\"228\" y1=\"270\" x2=\"358\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Domain Users : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-519\" x1=\"228\" y1=\"270\" x2=\"858\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Forest admins (RID 519) : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-502\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-513\" x1=\"354\" y1=\"270\" x2=\"358\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>krbtgt → Domain Users : MemberOf</title></line><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" transform=\"translate(102,270)\" tabindex=\"0\"><title>DC01$ · S-1-5-21-1000000000-2000000000-3000000000-1001 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">DC01$</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-500\" transform=\"translate(228,270)\" tabindex=\"0\"><title>Administrator · S-1-5-21-1000000000-2000000000-3000000000-500 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Administrator</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-502\" transform=\"translate(354,270)\" tabindex=\"0\"><title>krbtgt · S-1-5-21-1000000000-2000000000-3000000000-502 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">krbtgt</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-512\" transform=\"translate(480,270)\" tabindex=\"0\"><title>Domain Admins · S-1-5-21-1000000000-2000000000-3000000000-512 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Admins</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-516\" transform=\"translate(606,270)\" tabindex=\"0\"><title>Domain Controllers · S-1-5-21-1000000000-2000000000-3000000000-516 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Control…</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-518\" transform=\"translate(732,270)\" tabindex=\"0\"><title>Schema Admins · S-1-5-21-1000000000-2000000000-3000000000-518 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Schema Admins</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-519\" transform=\"translate(858,270)\" tabindex=\"0\"><title>Forest admins (RID 519) · S-1-5-21-1000000000-2000000000-3000000000-519 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">RID 519</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1002\" transform=\"translate(232,270)\" tabindex=\"0\"><title>SRV-FILE01$ · S-1-5-21-1000000000-2000000000-3000000000-1002 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">SRV-FILE01$</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-513\" transform=\"translate(358,270)\" tabindex=\"0\"><title>Domain Users · S-1-5-21-1000000000-2000000000-3000000000-513 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Users</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1202\" transform=\"translate(610,270)\" tabindex=\"0\"><title>IT-Ops · S-1-5-21-1000000000-2000000000-3000000000-1202 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">IT-Ops</text></g></g><text class=\"bh-footer\" x=\"480\" y=\"532\" text-anchor=\"middle\">showing 10/40 nodes (Tier-0 + direct neighbors) · 7/35 edges — pruned 30 for legibility</text><script><![CDATA[\n(function(){\n  var svg = document.currentScript && document.currentScript.ownerSVGElement;\n  if (!svg) return;\n  var scene = svg.querySelector('#bh-scene');\n  if (!scene) return;\n  var tx = 0, ty = 0, s = 1;\n  var drag = null;\n  function apply(){ scene.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + s + ')'); }\n  svg.addEventListener('mousedown', function(e){\n    if (e.button !== 0) return;\n    if (e.target.closest('.bh-node')) return; // node click, not pan\n    drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };\n    svg.style.cursor = 'grabbing';\n  });\n  window.addEventListener('mousemove', function(e){\n    if (!drag) return;\n    tx = drag.tx + (e.clientX - drag.x);\n    ty = drag.ty + (e.clientY - drag.y);\n    apply();\n  });\n  window.addEventListener('mouseup', function(){\n    drag = null;\n    svg.style.cursor = '';\n  });\n  svg.addEventListener('wheel', function(e){\n    e.preventDefault();\n    var factor = e.deltaY < 0 ? 1.15 : (1/1.15);\n    var ns = Math.max(0.4, Math.min(4.0, s * factor));\n    // Zoom about cursor: keep the point under the cursor stationary.\n    var rect = svg.getBoundingClientRect();\n    var vb = svg.viewBox.baseVal;\n    var cx = (e.clientX - rect.left) / rect.width * vb.width;\n    var cy = (e.clientY - rect.top) / rect.height * vb.height;\n    tx = cx - (cx - tx) * (ns / s);\n    ty = cy - (cy - ty) * (ns / s);\n    s = ns;\n    apply();\n  }, { passive: false });\n  function clearSel(){\n    scene.querySelectorAll('.bh-dim').forEach(function(el){ el.classList.remove('bh-dim'); });\n  }\n  scene.addEventListener('click', function(e){\n    var g = e.target.closest('.bh-node');\n    if (!g) { clearSel(); return; }\n    var sid = g.getAttribute('data-sid');\n    var neighbors = new Set([sid]);\n    scene.querySelectorAll('.bh-edge').forEach(function(edge){\n      var f = edge.getAttribute('data-from'), t = edge.getAttribute('data-to');\n      if (f === sid) neighbors.add(t);\n      if (t === sid) neighbors.add(f);\n    });\n    scene.querySelectorAll('.bh-node').forEach(function(n){\n      if (neighbors.has(n.getAttribute('data-sid'))) n.classList.remove('bh-dim');\n      else n.classList.add('bh-dim');\n    });\n    scene.querySelectorAll('.bh-edge').forEach(function(edge){\n      var f = edge.getAttribute('data-from'), t = edge.getAttribute('data-to');\n      if (f === sid || t === sid) edge.classList.remove('bh-dim');\n      else edge.classList.add('bh-dim');\n    });\n  });\n  window.addEventListener('keydown', function(e){ if (e.key === 'Escape') clearSel(); });\n})();\n]]></script></svg>"
+  "bh_svg": "<svg class=\"bh-graph\" role=\"img\" aria-label=\"Principal graph\" viewBox=\"0 0 960 540\" xmlns=\"http://www.w3.org/2000/svg\"><defs><marker id=\"bh-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"currentColor\"/></marker></defs><g id=\"bh-scene\"><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-516\" x1=\"210\" y1=\"270\" x2=\"642\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>DC01$ → Domain Controllers : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1002\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" x1=\"340\" y1=\"270\" x2=\"210\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>SRV-FILE01$ → DC01$ : UnconstrainedDelegation</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-1202\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-512\" x1=\"664\" y1=\"270\" x2=\"534\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>IT-Ops → Domain Admins : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-512\" x1=\"318\" y1=\"270\" x2=\"534\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Domain Admins : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-513\" x1=\"318\" y1=\"270\" x2=\"448\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Domain Users : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-500\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-519\" x1=\"318\" y1=\"270\" x2=\"858\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>Administrator → Forest admins (RID 519) : MemberOf</title></line><line class=\"bh-edge\" data-from=\"S-1-5-21-1000000000-2000000000-3000000000-502\" data-to=\"S-1-5-21-1000000000-2000000000-3000000000-513\" x1=\"426\" y1=\"270\" x2=\"448\" y2=\"270\" marker-end=\"url(#bh-arrow)\"><title>krbtgt → Domain Users : MemberOf</title></line><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000\" transform=\"translate(102,270)\" tabindex=\"0\"><title>DC=corp,DC=local · S-1-5-21-1000000000-2000000000-3000000000 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">DC=corp,DC=loc…</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1001\" transform=\"translate(210,270)\" tabindex=\"0\"><title>DC01$ · S-1-5-21-1000000000-2000000000-3000000000-1001 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">DC01$</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-500\" transform=\"translate(318,270)\" tabindex=\"0\"><title>Administrator · S-1-5-21-1000000000-2000000000-3000000000-500 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Administrator</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-502\" transform=\"translate(426,270)\" tabindex=\"0\"><title>krbtgt · S-1-5-21-1000000000-2000000000-3000000000-502 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">krbtgt</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-512\" transform=\"translate(534,270)\" tabindex=\"0\"><title>Domain Admins · S-1-5-21-1000000000-2000000000-3000000000-512 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Admins</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-516\" transform=\"translate(642,270)\" tabindex=\"0\"><title>Domain Controllers · S-1-5-21-1000000000-2000000000-3000000000-516 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Control…</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-518\" transform=\"translate(750,270)\" tabindex=\"0\"><title>Schema Admins · S-1-5-21-1000000000-2000000000-3000000000-518 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Schema Admins</text></g><g class=\"bh-node bh-t0\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-519\" transform=\"translate(858,270)\" tabindex=\"0\"><title>Forest admins (RID 519) · S-1-5-21-1000000000-2000000000-3000000000-519 · tier0=true</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">RID 519</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1002\" transform=\"translate(340,270)\" tabindex=\"0\"><title>SRV-FILE01$ · S-1-5-21-1000000000-2000000000-3000000000-1002 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">SRV-FILE01$</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-513\" transform=\"translate(448,270)\" tabindex=\"0\"><title>Domain Users · S-1-5-21-1000000000-2000000000-3000000000-513 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">Domain Users</text></g><g class=\"bh-node\" data-sid=\"S-1-5-21-1000000000-2000000000-3000000000-1202\" transform=\"translate(664,270)\" tabindex=\"0\"><title>IT-Ops · S-1-5-21-1000000000-2000000000-3000000000-1202 · tier0=false</title><circle r=\"14\"></circle><text text-anchor=\"middle\" y=\"28\">IT-Ops</text></g></g><text class=\"bh-footer\" x=\"480\" y=\"532\" text-anchor=\"middle\">showing 11/40 nodes (Tier-0 + direct neighbors) · 7/35 edges — pruned 29 for legibility</text><script><![CDATA[\n(function(){\n  var svg = document.currentScript && document.currentScript.ownerSVGElement;\n  if (!svg) return;\n  var scene = svg.querySelector('#bh-scene');\n  if (!scene) return;\n  var tx = 0, ty = 0, s = 1;\n  var drag = null;\n  function apply(){ scene.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + s + ')'); }\n  svg.addEventListener('mousedown', function(e){\n    if (e.button !== 0) return;\n    if (e.target.closest('.bh-node')) return; // node click, not pan\n    drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };\n    svg.style.cursor = 'grabbing';\n  });\n  window.addEventListener('mousemove', function(e){\n    if (!drag) return;\n    tx = drag.tx + (e.clientX - drag.x);\n    ty = drag.ty + (e.clientY - drag.y);\n    apply();\n  });\n  window.addEventListener('mouseup', function(){\n    drag = null;\n    svg.style.cursor = '';\n  });\n  svg.addEventListener('wheel', function(e){\n    e.preventDefault();\n    var factor = e.deltaY < 0 ? 1.15 : (1/1.15);\n    var ns = Math.max(0.4, Math.min(4.0, s * factor));\n    // Zoom about cursor: keep the point under the cursor stationary.\n    var rect = svg.getBoundingClientRect();\n    var vb = svg.viewBox.baseVal;\n    var cx = (e.clientX - rect.left) / rect.width * vb.width;\n    var cy = (e.clientY - rect.top) / rect.height * vb.height;\n    tx = cx - (cx - tx) * (ns / s);\n    ty = cy - (cy - ty) * (ns / s);\n    s = ns;\n    apply();\n  }, { passive: false });\n  function clearSel(){\n    scene.querySelectorAll('.bh-dim').forEach(function(el){ el.classList.remove('bh-dim'); });\n  }\n  scene.addEventListener('click', function(e){\n    var g = e.target.closest('.bh-node');\n    if (!g) { clearSel(); return; }\n    var sid = g.getAttribute('data-sid');\n    var neighbors = new Set([sid]);\n    scene.querySelectorAll('.bh-edge').forEach(function(edge){\n      var f = edge.getAttribute('data-from'), t = edge.getAttribute('data-to');\n      if (f === sid) neighbors.add(t);\n      if (t === sid) neighbors.add(f);\n    });\n    scene.querySelectorAll('.bh-node').forEach(function(n){\n      if (neighbors.has(n.getAttribute('data-sid'))) n.classList.remove('bh-dim');\n      else n.classList.add('bh-dim');\n    });\n    scene.querySelectorAll('.bh-edge').forEach(function(edge){\n      var f = edge.getAttribute('data-from'), t = edge.getAttribute('data-to');\n      if (f === sid || t === sid) edge.classList.remove('bh-dim');\n      else edge.classList.add('bh-dim');\n    });\n  });\n  window.addEventListener('keydown', function(e){ if (e.key === 'Escape') clearSel(); });\n})();\n]]></script></svg>"
 }

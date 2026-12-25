@@ -1,9 +1,10 @@
 # ADhammer
 
-> Explore hidden access paths in Active Directory. Review 61 default audit rules in ADhammer v1.7.2 and compare two sample reports made with the same version.
+> Explore hidden access paths in Active Directory. Review 61 default audit rules in ADhammer v1.8.0 and compare two sample reports made with the same version.
 
 - [ADhammer](https://adhammer.dev/)
 - [Active Directory audit guides](https://adhammer.dev/knowledge/)
+- [Evidence status in every report, v1.8.0](https://adhammer.dev/guide.html#release-180)
 - [One path per account in v1.7.2](https://adhammer.dev/guide.html#release-172)
 - [AD CS inventory fix in v1.7.1](https://adhammer.dev/guide.html#release-171)
 - [Audit guide](https://adhammer.dev/guide.html)
@@ -13,7 +14,7 @@
 
 ## Methods
 
-- [Commands](https://adhammer.dev/commands.html): copy-ready audit commands for version 1.7.2
+- [Commands](https://adhammer.dev/commands.html): copy-ready audit commands for version 1.8.0
 - [Kerberoasting](https://adhammer.dev/methods/kerberoasting.html): What Kerberoasting is, which Active Directory accounts are exposed, how to list them with one read-only command and how to close the gap.
 - [AS-REP roasting](https://adhammer.dev/methods/as-rep-roasting.html): What AS-REP roasting is, how to find Active Directory accounts with Kerberos pre-authentication disabled, and how to switch the safeguard back on.
 - [Unconstrained delegation](https://adhammer.dev/methods/unconstrained-delegation.html): Why a server trusted for unconstrained delegation can act as anyone who connects, how to list such computers and how to move to a narrower setting.

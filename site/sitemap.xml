@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://adhammer.dev/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/guide.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/sample/original.html</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://adhammer.dev/sample/rescan.html</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://adhammer.dev/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/guide.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/sample/original.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/sample/rescan.html</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://adhammer.dev/knowledge/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://adhammer.dev/knowledge/privileged-groups.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://adhammer.dev/knowledge/password-policy.html</loc><lastmod>2026-12-22</lastmod></url>
@@ -13,31 +13,31 @@
   <url><loc>https://adhammer.dev/knowledge/machine-account-quota.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://adhammer.dev/knowledge/inactive-accounts.html</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://adhammer.dev/knowledge/active-directory-trusts.html</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://adhammer.dev/commands.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/kerberoasting.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/as-rep-roasting.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/unconstrained-delegation.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/constrained-delegation.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/resource-based-constrained-delegation.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/golden-ticket-krbtgt.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/rc4-kerberos.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/duplicate-spn.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/dcsync-domain-admin-paths.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/shadow-credentials.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/protected-users.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/admincount-dormant-admins.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/gpo-creator-owners.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/exchange-permissions-active-directory.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/sccm-system-management-container.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/laps-coverage.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/gmsa-password-access.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/badsuccessor-dmsa.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/passwords-in-description.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/reversible-encryption.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/password-never-expires.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/sid-history.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/pre-windows-2000-anonymous-access.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/stale-computer-accounts.html</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://adhammer.dev/methods/unsupported-operating-systems.html</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://adhammer.dev/commands.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/kerberoasting.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/as-rep-roasting.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/unconstrained-delegation.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/constrained-delegation.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/resource-based-constrained-delegation.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/golden-ticket-krbtgt.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/rc4-kerberos.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/duplicate-spn.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/dcsync-domain-admin-paths.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/shadow-credentials.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/protected-users.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/admincount-dormant-admins.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/gpo-creator-owners.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/exchange-permissions-active-directory.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/sccm-system-management-container.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/laps-coverage.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/gmsa-password-access.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/badsuccessor-dmsa.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/passwords-in-description.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/reversible-encryption.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/password-never-expires.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/sid-history.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/pre-windows-2000-anonymous-access.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/stale-computer-accounts.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://adhammer.dev/methods/unsupported-operating-systems.html</loc><lastmod>2026-12-25</lastmod></url>
 </urlset>
