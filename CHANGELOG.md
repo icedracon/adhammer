@@ -5,6 +5,13 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- Every report format now shows the evidence status of each finding (Observed, Validated, Validation owed). Before, only JSON did. HTML also explains the three statuses above the findings. A new test compares HTML, Markdown, text, XLSX and NDJSON with JSON.
+
+### Changed
+- XLSX: the Findings sheet has a new `evidence_status` column after `severity`, so the columns after it move one place to the right. Read them by header name.
+- NDJSON: each finding object has a new `status` field with the same value as in JSON.
+
 ## [1.7.2] — 2026-12-23 — honest CLI-method counts + clap-introspecting drift guard; single-pass multi-source control-path Dijkstra
 
 ### Fixed

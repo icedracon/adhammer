@@ -48,9 +48,10 @@
 
 ADhammer is an open-source CLI for authorized Active Directory security
 assessments. It collects directory state, resolves control paths that end at
-Tier-0, and reports every result with an explicit status — so a defender knows
+Tier-0, and gives every finding an evidence status — so a defender knows
 what was **observed**, what was **validated with proof**, and what is
-**validation owed**.
+**validation owed**. Up to version 1.7.2 only the JSON report shows this
+status; from the next release every report format does.
 
 ```
    Discover  ──▶  Map  ──▶  Validate  ──▶  Report

@@ -287,6 +287,42 @@ pub enum EvidenceStatus {
     ValidationOwed,
 }
 
+impl EvidenceStatus {
+    /// Every status, in the order summaries list them.
+    pub const ALL: [EvidenceStatus; 3] = [Self::Observed, Self::Validated, Self::ValidationOwed];
+
+    /// The wording shown to people in the HTML, Markdown, text and XLSX reports.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Observed => "Observed",
+            Self::Validated => "Validated",
+            Self::ValidationOwed => "Validation owed",
+        }
+    }
+
+    /// One plain sentence on what the status tells the reader.
+    pub fn meaning(self) -> &'static str {
+        match self {
+            Self::Observed => {
+                "The condition is in the data this scan collected. It was not reproduced live."
+            }
+            Self::Validated => "The report includes the recorded exchange that shows it.",
+            Self::ValidationOwed => {
+                "A lead without evidence so far. Confirm it before you rely on it."
+            }
+        }
+    }
+
+    /// The value machines read in JSON and NDJSON; also the HTML class suffix.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Observed => "observed",
+            Self::Validated => "validated",
+            Self::ValidationOwed => "validation-owed",
+        }
+    }
+}
+
 /// Derive the [`EvidenceStatus`] of a finding from the evidence it carries.
 pub fn evidence_status(f: &Finding) -> EvidenceStatus {
     if !f.exchange.is_empty() {
@@ -305,6 +341,15 @@ struct FindingView<'a> {
     status: EvidenceStatus,
 }
 
+impl<'a> From<&'a Finding> for FindingView<'a> {
+    fn from(finding: &'a Finding) -> Self {
+        Self {
+            finding,
+            status: evidence_status(finding),
+        }
+    }
+}
+
 fn serialize_findings_with_status<S>(findings: &[Finding], ser: S) -> Result<S::Ok, S::Error>
 where
     S: serde::Serializer,
@@ -312,10 +357,7 @@ where
     use serde::ser::SerializeSeq;
     let mut seq = ser.serialize_seq(Some(findings.len()))?;
     for f in findings {
-        seq.serialize_element(&FindingView {
-            finding: f,
-            status: evidence_status(f),
-        })?;
+        seq.serialize_element(&FindingView::from(f))?;
     }
     seq.end()
 }
@@ -636,6 +678,7 @@ impl Report {
             .replace("__ASSURANCE__", &self.assurance_banner_html())
             .replace("__TOP_FINDINGS__", &self.top_findings_html())
             .replace("__ATTACK_STORY__", &attack_story)
+            .replace("__EVIDENCE_LEGEND__", &self.evidence_legend_html())
             .replace("__FINDINGS__", &self.findings_html())
             .replace("__ROADMAP__", &self.remediation_roadmap_html())
             .replace("__COVERAGE_AREAS__", &self.coverage_areas_html())
@@ -662,9 +705,11 @@ impl Report {
             .map(|finding| {
                 let narrative = finding.impact.as_deref().unwrap_or(&finding.detail);
                 format!(
-                    "<article class=\"highlight highlight-{sev}\"><div class=badge-row><span class=\"badge sev-{sev}\">{sev_label}</span><span class=badge>{id}</span></div><h3>{title}</h3><p>{narrative}</p></article>",
+                    "<article class=\"highlight highlight-{sev}\"><div class=badge-row><span class=\"badge sev-{sev}\">{sev_label}</span><span class=\"badge state state-{state}\">{state_label}</span><span class=badge>{id}</span></div><h3>{title}</h3><p>{narrative}</p></article>",
                     sev = sev_class(finding.severity),
                     sev_label = html_escape(sev_name(finding.severity)),
+                    state = evidence_status(finding).as_str(),
+                    state_label = evidence_status(finding).label(),
                     id = html_escape(&finding.id),
                     title = html_escape(&finding.title),
                     narrative = html_escape(narrative),
@@ -1343,6 +1388,26 @@ impl Report {
         out
     }
 
+    /// Explains the three evidence statuses above the finding cards, with a count for each.
+    fn evidence_legend_html(&self) -> String {
+        if self.findings.is_empty() {
+            return String::new();
+        }
+        let items: String = self
+            .evidence_counts()
+            .into_iter()
+            .map(|(status, count)| {
+                format!(
+                    "<li><span class=\"badge state state-{}\">{}</span> <b>{count}</b><p>{}</p></li>",
+                    status.as_str(),
+                    status.label(),
+                    status.meaning()
+                )
+            })
+            .collect();
+        format!("<ul class=state-legend aria-label=\"Evidence status\">{items}</ul>")
+    }
+
     fn findings_html(&self) -> String {
         let mut out = String::new();
         for sev in SEV_ORDER {
@@ -1404,6 +1469,7 @@ impl Report {
                     "<article class=\"finding finding-{sev_class}\" data-severity=\"{filter_severity}\">\
                        <div class=finding-head>\
                          <span class=\"chip chip-{sev_class}\">{sev}</span>\
+                         <span class=\"chip state state-{state}\">{state_label}</span>\
                          <span class=chip>{id}</span>\
                          <span class=chip>{category}</span>\
                          <span class=\"chip {affected_chip}\">{affected_count} affected</span>\
@@ -1422,6 +1488,8 @@ impl Report {
                     sev_class = sev_class(f.severity),
                     filter_severity = filter_severity,
                     sev = html_escape(sev_name(f.severity)),
+                    state = evidence_status(f).as_str(),
+                    state_label = evidence_status(f).label(),
                     id = html_escape(&f.id),
                     category = html_escape(cat_label(f.category)),
                     affected_chip = if f.affected.is_empty() {
@@ -1596,6 +1664,10 @@ impl Report {
                     f.id,
                     f.title
                 ));
+                out.push_str(&format!(
+                    "- Evidence status: {}\n",
+                    evidence_status(f).label()
+                ));
                 if !f.mitre.is_empty() {
                     let tags: Vec<String> = f
                         .mitre
@@ -1643,6 +1715,18 @@ impl Report {
         out
     }
 
+    /// How many findings carry each evidence status, in [`EvidenceStatus::ALL`] order.
+    fn evidence_counts(&self) -> [(EvidenceStatus, usize); 3] {
+        EvidenceStatus::ALL.map(|status| {
+            let count = self
+                .findings
+                .iter()
+                .filter(|f| evidence_status(f) == status)
+                .count();
+            (status, count)
+        })
+    }
+
     /// Plaintext summary: header, top-N one-liners, footer. `n` controls how
     /// many findings the summary lists (highest severity first).
     pub fn to_text_summary(&self, n: usize) -> String {
@@ -1665,6 +1749,13 @@ impl Report {
         }
         if !parts.is_empty() {
             out.push_str(&format!("By severity: {}\n", parts.join("  ")));
+            let states: Vec<String> = self
+                .evidence_counts()
+                .into_iter()
+                .filter(|(_, c)| *c > 0)
+                .map(|(s, c)| format!("{}={c}", s.label()))
+                .collect();
+            out.push_str(&format!("By evidence status: {}\n", states.join("  ")));
         }
         if !self.coverage.is_empty() {
             let tripped = self.coverage.iter().filter(|c| c.findings > 0).count();
@@ -1708,6 +1799,10 @@ impl Report {
                 title = collapse_ws(&f.title),
                 obj = obj,
             ));
+            out.push_str(&format!(
+                "         status: {}\n",
+                evidence_status(f).label()
+            ));
             // WS-PROOF-70 part 2: every tripped finding shows its impact + first ground-truth
             // evidence, capped so the summary stays legible.
             if let Some(impact) = f.impact.as_deref() {
@@ -1743,7 +1838,8 @@ impl Report {
     /// Header event shape:
     ///   `{"type":"scan.header","domain":..,"total_findings":..,"total_score":..}`
     /// Finding event shape:
-    ///   `{"type":"finding", <inline-serialized Finding>}`
+    ///   `{"type":"finding","finding":{<Finding>,"status":"observed"}}`, the same finding
+    ///   object as in [`Report::to_json`].
     ///
     /// Attack paths are NOT in the NDJSON stream yet — they're graph-shaped
     /// and most SIEM pivot points are per-finding anyway. Add as a
@@ -1768,7 +1864,7 @@ impl Report {
         for f in &self.findings {
             let line = serde_json::json!({
                 "type": "finding",
-                "finding": f,
+                "finding": FindingView::from(f),
             });
             out.push_str(&serde_json::to_string(&line).unwrap_or_else(|_| "{}".into()));
             out.push('\n');
@@ -1783,8 +1879,8 @@ impl Report {
     ///
     /// Sheet layout:
     /// 1. **Summary**: domain, total_score, severity breakdown, counts.
-    /// 2. **Findings**: one row per finding (id, severity, title, category,
-    ///    affected-first, mitre comma-joined, detail, impact, remediation).
+    /// 2. **Findings**: one row per finding (id, severity, evidence_status, category,
+    ///    title, affected, mitre comma-joined, detail, impact, remediation).
     /// 3. **Attack Paths**: one row per path (cost, principal, target,
     ///    step_count).
     ///
@@ -1848,6 +1944,14 @@ impl Report {
                     c.to_string(),
                 )?;
             }
+            for (status, c) in self.evidence_counts() {
+                add(
+                    sheet,
+                    &mut row,
+                    &format!("count_{}", status.label()),
+                    c.to_string(),
+                )?;
+            }
             sheet.set_column_width(0, 24.0)?;
             sheet.set_column_width(1, 48.0)?;
         }
@@ -1858,6 +1962,7 @@ impl Report {
             let cols = [
                 "id",
                 "severity",
+                "evidence_status",
                 "category",
                 "title",
                 "affected",
@@ -1873,12 +1978,13 @@ impl Report {
                 let row = (i + 1) as u32;
                 sheet.write_string(row, 0, &f.id)?;
                 sheet.write_string(row, 1, sev_name(f.severity))?;
-                sheet.write_string(row, 2, format!("{:?}", f.category).as_str())?;
-                sheet.write_string(row, 3, &f.title)?;
-                sheet.write_string(row, 4, f.affected.join("; ").as_str())?;
+                sheet.write_string(row, 2, evidence_status(f).label())?;
+                sheet.write_string(row, 3, format!("{:?}", f.category).as_str())?;
+                sheet.write_string(row, 4, &f.title)?;
+                sheet.write_string(row, 5, f.affected.join("; ").as_str())?;
                 sheet.write_string(
                     row,
-                    5,
+                    6,
                     f.mitre
                         .iter()
                         .map(|m| m.id)
@@ -1886,12 +1992,12 @@ impl Report {
                         .join(", ")
                         .as_str(),
                 )?;
-                sheet.write_string(row, 6, &f.detail)?;
-                sheet.write_string(row, 7, f.impact.as_deref().unwrap_or(""))?;
-                sheet.write_string(row, 8, &f.remediation)?;
+                sheet.write_string(row, 7, &f.detail)?;
+                sheet.write_string(row, 8, f.impact.as_deref().unwrap_or(""))?;
+                sheet.write_string(row, 9, &f.remediation)?;
             }
             // Reasonable widths for human scanning.
-            for (i, w) in [18.0, 10.0, 14.0, 42.0, 48.0, 14.0, 60.0, 60.0, 60.0]
+            for (i, w) in [18.0, 10.0, 16.0, 14.0, 42.0, 48.0, 14.0, 60.0, 60.0, 60.0]
                 .iter()
                 .enumerate()
             {

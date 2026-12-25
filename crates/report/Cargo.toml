@@ -32,3 +32,5 @@ rust_xlsxwriter = { version = "0.90", default-features = false, features = ["zli
 # report doesn't consume the checks trait, just the `registry_ids()` list.
 [dev-dependencies]
 adhammer-checks = { workspace = true }
+# Reads the XLSX output back in `tests/evidence_formats.rs`; already in the tree via rust_xlsxwriter.
+zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
