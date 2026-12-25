@@ -257,6 +257,15 @@ pre { margin: 12px 0 0; padding: 16px; overflow: auto; border: 1px solid var(--l
 .chip-warn, .outcome-attempted { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 42%, transparent); }
 .outcome-potential { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 38%, transparent); }
 .outcome-declined { color: var(--muted); }
+.state { gap: 6px; color: var(--text); border-color: var(--line-strong); font-size: 10px; }
+.state::before { content: ""; width: 7px; height: 7px; border: 1.5px solid currentColor; border-radius: 50%; }
+.state-validated { color: var(--green); border-color: color-mix(in srgb, var(--green) 42%, transparent); }
+.state-validated::before { background: currentColor; }
+.state-validation-owed { color: var(--amber); border-style: dashed; border-color: color-mix(in srgb, var(--amber) 55%, transparent); }
+.state-validation-owed::before { border-style: dashed; }
+.state-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px 24px; margin: 24px 0 26px; padding: 0; list-style: none; }
+.state-legend b { margin-left: 6px; }
+.state-legend p { margin-top: 7px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .meta, .field-grid { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px 18px; margin: 0; padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .meta .k, .k { color: var(--faint); font: 800 9px ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
 .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 22px; padding: 0; border: 0; }
@@ -338,7 +347,7 @@ svg.graph { min-width: 100%; height: auto; display: block; }.node rect { fill: v
 
 @page { size: A4; margin: 14mm 13mm 16mm; }
 @media print {
-  :root { color-scheme: light; --bg: #fff; --bg-elevated: #fff; --panel: #fff; --panel-solid: #fff; --panel-soft: #fff; --text: #111827; --muted: #475569; --faint: #64748b; --line: #d3d9e2; --line-strong: #b9c2cf; --code-bg: #f4f6f8; }
+  :root { color-scheme: light; --bg: #fff; --bg-elevated: #fff; --panel: #fff; --panel-solid: #fff; --panel-soft: #fff; --text: #111827; --muted: #475569; --faint: #64748b; --line: #d3d9e2; --line-strong: #b9c2cf; --code-bg: #f4f6f8; --red: #c52d49; --amber: #9a5d00; --green: #087a4b; --blue: #1765a3; }
   body, body::before { background: #fff !important; color: #111827; }
   body::after, .page-progress, .topbar, .hero-visual, .filter-bar, .copy-btn, .action-btn { display: none !important; }
   .report-page { width: 100%; padding: 0; }
