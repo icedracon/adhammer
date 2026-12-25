@@ -201,13 +201,15 @@ fn xlsx_matches_json() {
         .split("<row ")
         .skip(1)
         .map(|row| {
-            row.split("<v>")
-                .skip(1)
-                .map(|v| {
-                    let index: usize = v.split("</v>").next().unwrap().parse().unwrap();
-                    strings[index].clone()
-                })
-                .collect()
+            // Empty cells are left out of the file, so place each one by its address.
+            let mut cells = Vec::new();
+            for cell in row.split("<c r=\"").skip(1) {
+                let index: usize = between(cell, "<v>", "</v>").parse().unwrap();
+                let at = usize::from(cell.as_bytes()[0] - b'A');
+                cells.resize(cells.len().max(at + 1), String::new());
+                cells[at] = strings[index].clone();
+            }
+            cells
         })
         .collect();
     let column = |name: &str| {
@@ -216,6 +218,22 @@ fn xlsx_matches_json() {
             .position(|h| h == name)
             .unwrap_or_else(|| panic!("no {name:?} column in {:?}", rows[0]))
     };
+    assert_eq!(
+        rows[0],
+        [
+            "id",
+            "severity",
+            "category",
+            "title",
+            "affected",
+            "mitre",
+            "detail",
+            "impact",
+            "remediation",
+            "evidence_status",
+        ],
+        "new columns go last, so that readers by position keep working"
+    );
     let (id, status) = (column("id"), column("evidence_status"));
     let got: Statuses = rows[1..]
         .iter()

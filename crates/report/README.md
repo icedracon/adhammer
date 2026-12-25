@@ -18,7 +18,8 @@
 ## What it is
 
 Aggregates a `Vec<Finding>` + attack paths into a scored `Report` and
-renders it into four formats:
+renders it into six formats. Each one shows the evidence status of every
+finding (observed, validated, validation owed):
 
 - **JSON** — machine-readable; consumed by CI / SIEM / downstream
   scoring pipelines.
@@ -29,6 +30,8 @@ renders it into four formats:
   `principal → [Edge] → target` line.
 - **Plain text** — the `to_text_summary(n)` compact form for terminal
   echo or the operator's notes.
+- **XLSX** — a workbook with Summary, Findings and AttackPaths sheets.
+- **NDJSON** — one JSON event per line for log pipelines.
 
 Scoring is configurable via `RiskConfig` — per-`Category` multipliers
 default to security-sensible values (Privileged 1.5, Trusts 1.2,
@@ -39,7 +42,7 @@ Anomalies 1.0, Stale 0.5).
 `Report::build` runs every user-facing string field of `Finding` and
 `AttackPath` through `adhammer_core::sanitize_terminal_output` before
 storage. A hostile LDAP attribute value that embeds ANSI CSI or an OSC
-title spoof cannot re-materialize in any of the four renderers.
+title spoof cannot re-materialize in any renderer.
 
 ## Install
 

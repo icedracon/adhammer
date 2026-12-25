@@ -5,11 +5,13 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-12-25 — evidence status in every report format; DCSync rights on the domain object; safe fix steps
+
 ### Added
 - Every report format now shows the evidence status of each finding (Observed, Validated, Validation owed). Before, only JSON did. HTML also explains the three statuses above the findings. A new test compares HTML, Markdown, text, XLSX and NDJSON with JSON.
 
 ### Changed
-- XLSX: the Findings sheet has a new `evidence_status` column after `severity`, so the columns after it move one place to the right. Read them by header name.
+- XLSX: the Findings sheet has a new last column, `evidence_status`. The columns before it keep their places.
 - NDJSON: each finding object has a new `status` field with the same value as in JSON.
 
 ### Fixed

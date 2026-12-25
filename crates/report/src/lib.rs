@@ -1879,8 +1879,9 @@ impl Report {
     ///
     /// Sheet layout:
     /// 1. **Summary**: domain, total_score, severity breakdown, counts.
-    /// 2. **Findings**: one row per finding (id, severity, evidence_status, category,
-    ///    title, affected, mitre comma-joined, detail, impact, remediation).
+    /// 2. **Findings**: one row per finding (id, severity, category, title,
+    ///    affected, mitre comma-joined, detail, impact, remediation,
+    ///    evidence_status). New columns go last: readers may use positions.
     /// 3. **Attack Paths**: one row per path (cost, principal, target,
     ///    step_count).
     ///
@@ -1962,7 +1963,6 @@ impl Report {
             let cols = [
                 "id",
                 "severity",
-                "evidence_status",
                 "category",
                 "title",
                 "affected",
@@ -1970,6 +1970,7 @@ impl Report {
                 "detail",
                 "impact",
                 "remediation",
+                "evidence_status",
             ];
             for (i, c) in cols.iter().enumerate() {
                 sheet.write_string_with_format(0, i as u16, *c, &header_fmt)?;
@@ -1978,13 +1979,12 @@ impl Report {
                 let row = (i + 1) as u32;
                 sheet.write_string(row, 0, &f.id)?;
                 sheet.write_string(row, 1, sev_name(f.severity))?;
-                sheet.write_string(row, 2, evidence_status(f).label())?;
-                sheet.write_string(row, 3, format!("{:?}", f.category).as_str())?;
-                sheet.write_string(row, 4, &f.title)?;
-                sheet.write_string(row, 5, f.affected.join("; ").as_str())?;
+                sheet.write_string(row, 2, format!("{:?}", f.category).as_str())?;
+                sheet.write_string(row, 3, &f.title)?;
+                sheet.write_string(row, 4, f.affected.join("; ").as_str())?;
                 sheet.write_string(
                     row,
-                    6,
+                    5,
                     f.mitre
                         .iter()
                         .map(|m| m.id)
@@ -1992,12 +1992,13 @@ impl Report {
                         .join(", ")
                         .as_str(),
                 )?;
-                sheet.write_string(row, 7, &f.detail)?;
-                sheet.write_string(row, 8, f.impact.as_deref().unwrap_or(""))?;
-                sheet.write_string(row, 9, &f.remediation)?;
+                sheet.write_string(row, 6, &f.detail)?;
+                sheet.write_string(row, 7, f.impact.as_deref().unwrap_or(""))?;
+                sheet.write_string(row, 8, &f.remediation)?;
+                sheet.write_string(row, 9, evidence_status(f).label())?;
             }
             // Reasonable widths for human scanning.
-            for (i, w) in [18.0, 10.0, 16.0, 14.0, 42.0, 48.0, 14.0, 60.0, 60.0, 60.0]
+            for (i, w) in [18.0, 10.0, 14.0, 42.0, 48.0, 14.0, 60.0, 60.0, 60.0, 16.0]
                 .iter()
                 .enumerate()
             {
