@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <strong>Source v1.7.2</strong> &nbsp;·&nbsp; <a href="https://adhammer.dev/guide.html#release-172">Honest method counts · single-pass path engine</a>
+  <strong>Source v1.8.0</strong> &nbsp;·&nbsp; <a href="https://adhammer.dev/guide.html#release-180">Evidence status in every report · DCSync rights on the domain</a>
   &nbsp;·&nbsp; <a href="https://adhammer.dev/guide.html#checks">61 audit rules</a>
   &nbsp;·&nbsp; <a href="https://adhammer.dev/sample/rescan.html">Sample report</a>
 </p>
@@ -50,8 +50,8 @@ ADhammer is an open-source CLI for authorized Active Directory security
 assessments. It collects directory state, resolves control paths that end at
 Tier-0, and gives every finding an evidence status — so a defender knows
 what was **observed**, what was **validated with proof**, and what is
-**validation owed**. Up to version 1.7.2 only the JSON report shows this
-status; from the next release every report format does.
+**validation owed**. Every report format shows this status since v1.8.0;
+before that only the JSON report did.
 
 ```
    Discover  ──▶  Map  ──▶  Validate  ──▶  Report
@@ -62,8 +62,8 @@ status; from the next release every report format does.
 | Signal | Meaning |
 |:--|:--|
 | **Observed** | A condition was collected from the assessment scope. |
-| **Validated** | A supported path produced recorded proof. |
-| **Validation owed** | Code or a possible path exists, but proof is not on file. |
+| **Validated** | The report includes the recorded exchange that shows it. |
+| **Validation owed** | A lead without evidence so far. Confirm it before you rely on it. |
 
 The [validation ledger](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md) is authoritative for support and
 readiness claims.
@@ -103,6 +103,28 @@ Read the [security policy](https://github.com/icedracon/adhammer/blob/main/SECUR
 </details>
 
 <br />
+
+## What's new in v1.8.0
+
+**The HTML report is new, and every report says how well each finding is
+proven.** It opens with the link that the most listed paths use and shows what
+cutting it would break. The fixes below it are a list to search, tick off and
+print, and every check is an open or closed gate. It is still one file that
+loads nothing from the network.
+
+- **Evidence status everywhere.** Until now only the JSON report carried it.
+  HTML, Markdown, text, Excel and NDJSON show the same one.
+- **DCSync rights on the domain itself.** `P-DcsyncPath` now reports accounts
+  that hold full control, permission or ownership rights, or
+  `Replicating Directory Changes All` on the domain object. Earlier versions
+  missed them. Expect new findings on domains with a directory-sync account or
+  Exchange. Such rights can be intended there, so review them first.
+- **Fix steps in a safe order.** Findings and check notes share one reviewed
+  text that says what to check before you change anything.
+- **Excel and NDJSON.** The status is a new last column in the Findings sheet
+  and a new field in NDJSON. Everything that was there keeps its place.
+
+[Changelog](https://github.com/icedracon/adhammer/blob/main/CHANGELOG.md) · [Validation ledger](https://github.com/icedracon/adhammer/blob/main/docs/VALIDATION.md)
 
 ## What's new in v1.7.2
 

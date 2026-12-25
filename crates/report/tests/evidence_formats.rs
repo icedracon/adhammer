@@ -120,12 +120,12 @@ fn html_matches_json() {
     let report = report();
     let html = report.to_html();
     let got: Statuses = html
-        .split("<article class=\"finding ")
+        .split(r#"<article class="job""#)
         .skip(1)
         .map(|card| {
             let card = card.split("</article>").next().unwrap();
-            let id = between(card, "<span class=chip>", "</span>");
-            let chip = between(card, "<span class=\"chip state state-", "</span>");
+            let id = between(card, r#"<div class="meta"><code>"#, "</code>");
+            let chip = between(card, "<span class=\"state state-", "</span>");
             let (class, label) = chip.split_once("\">").unwrap();
             assert_eq!(class, machine(label), "class and label disagree on {id}");
             (id.to_string(), machine(label))
@@ -133,11 +133,17 @@ fn html_matches_json() {
         .collect();
     assert_eq!(got, json_statuses(&report));
 
-    let top = between(&html, "<article class=\"highlight ", "</article>");
-    assert!(top.contains("<span class=\"badge state state-"), "{top}");
+    let top = between(&html, r#"<article class="job""#, "</summary>");
+    assert!(top.contains(r#"<span class="state state-"#), "{top}");
 
-    let legend = between(&html, "<ul class=state-legend", "</ul>");
-    assert_eq!(legend.matches("<b>2</b>").count(), 3, "{legend}");
+    let legend = between(&html, r#"<details class="legend">"#, "</details>");
+    for state in adhammer_report::EvidenceStatus::ALL {
+        assert!(
+            legend.contains(&format!("<b>{}</b> (2)", state.label())),
+            "{legend}"
+        );
+        assert!(legend.contains(state.meaning()));
+    }
 }
 
 #[test]
@@ -201,13 +207,15 @@ fn xlsx_matches_json() {
         .split("<row ")
         .skip(1)
         .map(|row| {
-            row.split("<v>")
-                .skip(1)
-                .map(|v| {
-                    let index: usize = v.split("</v>").next().unwrap().parse().unwrap();
-                    strings[index].clone()
-                })
-                .collect()
+            // Empty cells are left out of the file, so place each one by its address.
+            let mut cells = Vec::new();
+            for cell in row.split("<c r=\"").skip(1) {
+                let index: usize = between(cell, "<v>", "</v>").parse().unwrap();
+                let at = usize::from(cell.as_bytes()[0] - b'A');
+                cells.resize(cells.len().max(at + 1), String::new());
+                cells[at] = strings[index].clone();
+            }
+            cells
         })
         .collect();
     let column = |name: &str| {
@@ -216,6 +224,22 @@ fn xlsx_matches_json() {
             .position(|h| h == name)
             .unwrap_or_else(|| panic!("no {name:?} column in {:?}", rows[0]))
     };
+    assert_eq!(
+        rows[0],
+        [
+            "id",
+            "severity",
+            "category",
+            "title",
+            "affected",
+            "mitre",
+            "detail",
+            "impact",
+            "remediation",
+            "evidence_status",
+        ],
+        "new columns go last, so that readers by position keep working"
+    );
     let (id, status) = (column("id"), column("evidence_status"));
     let got: Statuses = rows[1..]
         .iter()

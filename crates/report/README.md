@@ -18,17 +18,23 @@
 ## What it is
 
 Aggregates a `Vec<Finding>` + attack paths into a scored `Report` and
-renders it into four formats:
+renders it into six formats. Each one shows the evidence status of every
+finding (observed, validated, validation owed):
 
 - **JSON** — machine-readable; consumed by CI / SIEM / downstream
   scoring pipelines.
-- **HTML** — self-contained page with light + dark themes, table of
-  contents, per-category collapsibles, an optional BloodHound-style
-  SVG of the top attack chain.
+- **HTML** — one self-contained page in a light and a dark theme: the
+  listed access paths with the link to cut first, the fixes as a list to
+  search, tick off and print, and every check as an open or closed gate.
+  `to_html_with(&snapshot)` adds account, group and computer icons. The page embeds
+  subsets of Inter and Big Shoulders (SIL Open Font License 1.1, texts in
+  `assets/`).
 - **Markdown** — PDF-friendly. Every attack chain rendered as a
   `principal → [Edge] → target` line.
 - **Plain text** — the `to_text_summary(n)` compact form for terminal
   echo or the operator's notes.
+- **XLSX** — a workbook with Summary, Findings and AttackPaths sheets.
+- **NDJSON** — one JSON event per line for log pipelines.
 
 Scoring is configurable via `RiskConfig` — per-`Category` multipliers
 default to security-sensible values (Privileged 1.5, Trusts 1.2,
@@ -39,7 +45,7 @@ Anomalies 1.0, Stale 0.5).
 `Report::build` runs every user-facing string field of `Finding` and
 `AttackPath` through `adhammer_core::sanitize_terminal_output` before
 storage. A hostile LDAP attribute value that embeds ANSI CSI or an OSC
-title spoof cannot re-materialize in any of the four renderers.
+title spoof cannot re-materialize in any renderer.
 
 ## Install
 
