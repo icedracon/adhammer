@@ -120,12 +120,12 @@ fn html_matches_json() {
     let report = report();
     let html = report.to_html();
     let got: Statuses = html
-        .split("<article class=\"finding ")
+        .split(r#"<article class="job""#)
         .skip(1)
         .map(|card| {
             let card = card.split("</article>").next().unwrap();
-            let id = between(card, "<span class=chip>", "</span>");
-            let chip = between(card, "<span class=\"chip state state-", "</span>");
+            let id = between(card, r#"<div class="meta"><code>"#, "</code>");
+            let chip = between(card, "<span class=\"state state-", "</span>");
             let (class, label) = chip.split_once("\">").unwrap();
             assert_eq!(class, machine(label), "class and label disagree on {id}");
             (id.to_string(), machine(label))
@@ -133,11 +133,17 @@ fn html_matches_json() {
         .collect();
     assert_eq!(got, json_statuses(&report));
 
-    let top = between(&html, "<article class=\"highlight ", "</article>");
-    assert!(top.contains("<span class=\"badge state state-"), "{top}");
+    let top = between(&html, r#"<article class="job""#, "</summary>");
+    assert!(top.contains(r#"<span class="state state-"#), "{top}");
 
-    let legend = between(&html, "<ul class=state-legend", "</ul>");
-    assert_eq!(legend.matches("<b>2</b>").count(), 3, "{legend}");
+    let legend = between(&html, r#"<details class="legend">"#, "</details>");
+    for state in adhammer_report::EvidenceStatus::ALL {
+        assert!(
+            legend.contains(&format!("<b>{}</b> (2)", state.label())),
+            "{legend}"
+        );
+        assert!(legend.contains(state.meaning()));
+    }
 }
 
 #[test]

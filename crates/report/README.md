@@ -23,9 +23,12 @@ finding (observed, validated, validation owed):
 
 - **JSON** — machine-readable; consumed by CI / SIEM / downstream
   scoring pipelines.
-- **HTML** — self-contained page with light + dark themes, table of
-  contents, per-category collapsibles, an optional BloodHound-style
-  SVG of the top attack chain.
+- **HTML** — one self-contained page in a light and a dark theme: the
+  listed access paths with the link to cut first, the fixes as a list to
+  search, tick off and print, and every check as an open or closed gate.
+  `to_html_with(&snapshot)` adds account, group and computer icons. The page embeds
+  subsets of Inter and Big Shoulders (SIL Open Font License 1.1, texts in
+  `assets/`).
 - **Markdown** — PDF-friendly. Every attack chain rendered as a
   `principal → [Edge] → target` line.
 - **Plain text** — the `to_text_summary(n)` compact form for terminal

@@ -4,6 +4,7 @@
 //! config helper.
 
 use adhammer_collector::{Collector, LdapConfig};
+use adhammer_core::Snapshot;
 use adhammer_graph::ControlGraph;
 use adhammer_report::{Report, RiskConfig};
 use anyhow::{Context, Result};
@@ -550,7 +551,7 @@ async fn scan_impl(a: ScanArgs, checklist: &mut ui::StageChecklist) -> Result<()
             "composite chains + baseline diff",
             "computed as part of Report::build",
         );
-        let n = write_out_all(&report, dir, a.top_n)?;
+        let n = write_out_all(&report, &snap, dir, a.top_n)?;
         checklist.record_ok("write report", format!("all-formats · {n} bytes"));
         return Ok(());
     }
@@ -620,7 +621,7 @@ async fn scan_impl(a: ScanArgs, checklist: &mut ui::StageChecklist) -> Result<()
     }
 
     let body = match format.as_str() {
-        "html" => report.to_html(),
+        "html" => report.to_html_with(&snap),
         "md" => report.to_markdown(),
         "txt" => report.to_text_summary(a.top_n),
         "ndjson" => report.to_ndjson(),
@@ -654,13 +655,13 @@ async fn scan_impl(a: ScanArgs, checklist: &mut ui::StageChecklist) -> Result<()
 ///
 /// Returns the total bytes written across the four formats so the caller can
 /// record it in the StageChecklist (WS-OUT-ALL-STAGES, 1.4.7).
-fn write_out_all(report: &Report, dir: &str, top_n: usize) -> Result<usize> {
+fn write_out_all(report: &Report, snap: &Snapshot, dir: &str, top_n: usize) -> Result<usize> {
     let d = std::path::Path::new(dir);
     std::fs::create_dir_all(d).with_context(|| format!("create --out-all dir {dir}"))?;
     let quads = [
         ("report.json", report.to_json()),
         ("report.md", report.to_markdown()),
-        ("report.html", report.to_html()),
+        ("report.html", report.to_html_with(snap)),
         ("report-summary.txt", report.to_text_summary(top_n)),
     ];
     let mut total = 0usize;
@@ -704,7 +705,7 @@ async fn scan_anonymous(a: ScanArgs) -> Result<()> {
     );
 
     if let Some(dir) = &a.out_all {
-        write_out_all(&report, dir, a.top_n)?;
+        write_out_all(&report, &Snapshot::default(), dir, a.top_n)?;
         return Ok(());
     }
 

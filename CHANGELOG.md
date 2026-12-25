@@ -5,12 +5,14 @@ All notable changes to ADhammer are documented here. Format loosely follows
 
 ## [Unreleased]
 
-## [1.8.0] — 2026-12-25 — evidence status in every report format; DCSync rights on the domain object; safe fix steps
+## [1.8.0] — 2026-12-25 — new HTML report; evidence status in every report format; DCSync rights on the domain object; safe fix steps
 
 ### Added
 - Every report format now shows the evidence status of each finding (Observed, Validated, Validation owed). Before, only JSON did. HTML also explains the three statuses above the findings. A new test compares HTML, Markdown, text, XLSX and NDJSON with JSON.
+- `Report::to_html_with(&snapshot)` draws accounts, groups and computers with their own icons. `to_html()` has no object types and shows a neutral icon for all but computers.
 
 ### Changed
+- The HTML report is new. It opens with the link that the most listed paths use and shows what cutting it would break and what would stay open. Below are the fixes as a list to search, filter, tick off and print, and every check as an open or closed gate. It has a dark and a light theme and works on a phone. It is still one file that loads nothing from the network, and its scripts are pinned by a content security policy. Scripts that read the old HTML need changes; use JSON for that.
 - XLSX: the Findings sheet has a new last column, `evidence_status`. The columns before it keep their places.
 - NDJSON: each finding object has a new `status` field with the same value as in JSON.
 

@@ -106,10 +106,14 @@ Read the [security policy](https://github.com/icedracon/adhammer/blob/main/SECUR
 
 ## What's new in v1.8.0
 
-**Every report now says how well each finding is proven.** Until now only the
-JSON report carried the evidence status. HTML, Markdown, text, Excel and NDJSON
-show the same one.
+**The HTML report is new, and every report says how well each finding is
+proven.** It opens with the link that the most listed paths use and shows what
+cutting it would break. The fixes below it are a list to search, tick off and
+print, and every check is an open or closed gate. It is still one file that
+loads nothing from the network.
 
+- **Evidence status everywhere.** Until now only the JSON report carried it.
+  HTML, Markdown, text, Excel and NDJSON show the same one.
 - **DCSync rights on the domain itself.** `P-DcsyncPath` now reports accounts
   that hold full control, permission or ownership rights, or
   `Replicating Directory Changes All` on the domain object. Earlier versions

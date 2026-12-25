@@ -7,7 +7,7 @@
 #![forbid(unsafe_code)]
 
 use adhammer_core::finding::{Category, Evidence, Severity};
-use adhammer_core::{sanitize_terminal_output, Finding};
+use adhammer_core::{sanitize_terminal_output, Finding, Sid, Snapshot};
 use adhammer_graph::{AttackPath, Step};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -84,8 +84,8 @@ pub use baseline::BaselineDiff;
 pub use composite::CompositeChain;
 pub use design::{PREMIUM_REPORT_CSS, PREMIUM_REPORT_JS};
 
-const PREMIUM_PASSIVE_REPORT_TEMPLATE: &str =
-    include_str!("../templates/premium_passive_report.html");
+mod fix_words;
+mod html;
 
 #[derive(Serialize)]
 struct ReportGraphPayload {
@@ -585,640 +585,47 @@ impl Report {
         digest.iter().map(|b| format!("{b:02x}")).collect()
     }
 
-    /// Self-contained, data-driven HTML report for passive scan output.
-    ///
-    /// The shell, CSS and progressive-enhancement runtime are shared with the guided
-    /// report. All animated hero nodes originate in `top_paths`; no decorative or
-    /// guessed attack data is emitted.
+    /// Self-contained HTML report for passive scan output.
     pub fn to_html(&self) -> String {
-        let total = self.findings.len();
-        let critical = self
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == Severity::Critical)
-            .count();
-        let high = self
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == Severity::High)
-            .count();
-        let medium = self
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == Severity::Medium)
-            .count();
-        let low = self
-            .findings
-            .iter()
-            .filter(|finding| matches!(finding.severity, Severity::Low | Severity::Info))
-            .count();
-        let chain_count = self
-            .composite_chains
-            .iter()
-            .filter(|chain| chain.present)
-            .count();
-        let domain_title = domain_display_name(&self.domain);
-        let executive_sentence = if critical > 0 && !self.top_paths.is_empty() {
-            format!(
-                "{critical} critical finding(s) and {} modeled control path(s) to Tier-0 require immediate containment and ownership review.",
-                self.top_paths.len()
-            )
-        } else if critical > 0 {
-            format!(
-                "{critical} critical finding(s) require immediate review; no direct Tier-0 control path was attached to this report."
-            )
-        } else if high > 0 {
-            format!(
-                "No critical finding was recorded, but {high} high-severity exposure(s) should be remediated before they can combine into a domain-compromise chain."
-            )
-        } else if total == 0 && !self.coverage.is_empty() {
-            format!(
-                "No vulnerability condition tripped across {} recorded passive checks; scope and preconditions remain visible in the coverage chapter.",
-                self.coverage.len()
-            )
-        } else if total == 0 {
-            "No findings and no executed-check roster were recorded; treat this assessment as inconclusive until collection coverage is confirmed.".to_string()
-        } else {
-            format!(
-                "{total} finding(s) were recorded without a critical-severity condition; prioritize the highest-risk remediation and verify coverage gaps."
-            )
-        };
-
-        let severity_band = severity_band_html(total, critical, high, medium, low);
-        let mut attack_story = String::new();
-        attack_story.push_str(&self.chains_html());
-        attack_story.push_str(&self.graph_svg_panel());
-        attack_story.push_str(&self.paths_html());
-        if attack_story.is_empty() {
-            attack_story.push_str(
-                "<section class=panel><h2>No direct Tier-0 path modeled</h2><p>The current report contains no attached shortest-path result. Review findings and coverage independently; absence of a modeled route is not a claim that no attack path exists.</p></section>",
-            );
-        }
-
-        PREMIUM_PASSIVE_REPORT_TEMPLATE
-            .replace("__REPORT_CSS__", PREMIUM_REPORT_CSS)
-            .replace("__REPORT_JS__", PREMIUM_REPORT_JS)
-            .replace("__DOMAIN_TITLE__", &html_escape(&domain_title))
-            .replace("__DOMAIN_META__", &html_escape(&self.domain))
-            .replace("__EXECUTIVE_SENTENCE__", &html_escape(&executive_sentence))
-            .replace("__SCHEMA_VERSION__", &self.schema_version.to_string())
-            .replace("__DATE__", &current_utc_date())
-            .replace("__PATHS__", &self.top_paths.len().to_string())
-            .replace("__GRAPH_NODES__", &self.graph_nodes.to_string())
-            .replace("__GRAPH_EDGES__", &self.graph_edges.to_string())
-            .replace("__TOTAL__", &total.to_string())
-            .replace("__RISK_SCORE__", &self.total_score.to_string())
-            .replace("__CRITICAL__", &critical.to_string())
-            .replace("__HIGH__", &high.to_string())
-            .replace("__CHAIN_COUNT__", &chain_count.to_string())
-            .replace("__COVERAGE_COUNT__", &self.coverage.len().to_string())
-            .replace("__SEVERITY_BAND__", &severity_band)
-            .replace("__CATEGORY_SCORES__", &self.category_scores_html())
-            .replace("__BASELINE__", &self.baseline_html())
-            .replace("__ASSURANCE__", &self.assurance_banner_html())
-            .replace("__TOP_FINDINGS__", &self.top_findings_html())
-            .replace("__ATTACK_STORY__", &attack_story)
-            .replace("__EVIDENCE_LEGEND__", &self.evidence_legend_html())
-            .replace("__FINDINGS__", &self.findings_html())
-            .replace("__ROADMAP__", &self.remediation_roadmap_html())
-            .replace("__COVERAGE_AREAS__", &self.coverage_areas_html())
-            .replace("__COVERAGE_PHASES__", &self.coverage_phases_html())
-            .replace("__COVERAGE__", &self.coverage_html())
-            .replace("__PRINCIPAL_GRAPH__", &self.bh_graph_panel())
-            .replace("__FINGERPRINT__", &self.hash_footer_html())
-            .replace(
-                "__TOOL_VERSION__",
-                &html_escape(&adhammer_core::build::long_version()),
-            )
-            .replace("__GRAPH_DATA__", &report_graph_json(&self.top_paths))
+        html::render(self, &BTreeMap::new())
     }
 
-    fn top_findings_html(&self) -> String {
-        if self.findings.is_empty() {
-            return "<article class=highlight><div class=badge-row><span class=\"badge outcome-validated\">no findings</span></div><h3>No vulnerability condition tripped</h3><p>Use the coverage chapter to confirm which checks executed and which preconditions were unavailable.</p></article>".to_string();
-        }
-        let mut findings = self.findings.iter().collect::<Vec<_>>();
-        findings.sort_by_key(|finding| std::cmp::Reverse(finding.score()));
-        findings
-            .into_iter()
-            .take(3)
-            .map(|finding| {
-                let narrative = finding.impact.as_deref().unwrap_or(&finding.detail);
-                format!(
-                    "<article class=\"highlight highlight-{sev}\"><div class=badge-row><span class=\"badge sev-{sev}\">{sev_label}</span><span class=\"badge state state-{state}\">{state_label}</span><span class=badge>{id}</span></div><h3>{title}</h3><p>{narrative}</p></article>",
-                    sev = sev_class(finding.severity),
-                    sev_label = html_escape(sev_name(finding.severity)),
-                    state = evidence_status(finding).as_str(),
-                    state_label = evidence_status(finding).label(),
-                    id = html_escape(&finding.id),
-                    title = html_escape(&finding.title),
-                    narrative = html_escape(narrative),
-                )
-            })
-            .collect()
-    }
-
-    fn remediation_roadmap_html(&self) -> String {
-        let mut seen = BTreeSet::new();
-        let mut rows = String::new();
-        let mut findings = self.findings.iter().collect::<Vec<_>>();
-        findings.sort_by_key(|finding| std::cmp::Reverse(finding.score()));
-        for finding in findings {
-            if finding.remediation.trim().is_empty()
-                || !seen.insert(finding.remediation.trim().to_string())
-            {
+    /// [`Self::to_html`] with an account, group or computer icon for each object on the listed
+    /// paths. A path carries only names and SIDs, and a member of a group can itself be a group,
+    /// so [`Self::to_html`] draws a neutral icon instead of guessing.
+    pub fn to_html_with(&self, snap: &Snapshot) -> String {
+        let mut types = BTreeMap::new();
+        let on_paths: BTreeSet<&str> = self
+            .top_paths
+            .iter()
+            .flat_map(|p| &p.steps)
+            .flat_map(|s| [s.from_sid.as_str(), s.to_sid.as_str()])
+            .collect();
+        for o in &snap.objects {
+            let Some(sid) = o.bin1("objectSid").and_then(Sid::from_bytes) else {
+                continue;
+            };
+            let sid = sid.to_string();
+            if !on_paths.contains(sid.as_str()) {
                 continue;
             }
-            let priority = seen.len();
-            rows.push_str(&format!(
-                "<article class=roadmap-card><div class=badge-row><span class=\"badge sev-{sev}\">P{priority}</span><span class=badge>{id}</span></div><h3>{title}</h3><p>{remediation}</p></article>",
-                sev = sev_class(finding.severity),
-                priority = priority,
-                id = html_escape(&finding.id),
-                title = html_escape(&finding.title),
-                remediation = html_escape(&finding.remediation),
-            ));
-            if priority == 6 {
-                break;
-            }
+            // Managed service accounts derive from `computer` in the schema.
+            let managed = o
+                .all("objectClass")
+                .iter()
+                .any(|c| c.to_ascii_lowercase().ends_with("managedserviceaccount"));
+            let icon = if o.has_class("group") {
+                "group"
+            } else if o.has_class("computer") && !managed {
+                "machine"
+            } else if o.has_class("user") || managed {
+                "account"
+            } else {
+                continue;
+            };
+            types.insert(sid, icon);
         }
-        if rows.is_empty() {
-            "<article class=roadmap-card><div class=badge-row><span class=badge>review</span></div><h3>No remediation rows available</h3><p>Confirm collection coverage and retain the report fingerprint for comparison with the next assessment.</p></article>".to_string()
-        } else {
-            rows
-        }
-    }
-
-    /// Retained temporarily as a compatibility reference while the premium renderer is
-    /// exercised across downstream consumers. The public `to_html` path above is canonical.
-    #[allow(dead_code)]
-    fn to_html_legacy(&self) -> String {
-        let total_findings = self.findings.len();
-        let chain_count = self.composite_chains.iter().filter(|c| c.present).count();
-        let path_count = self.top_paths.len();
-        let critical = self
-            .findings
-            .iter()
-            .filter(|f| f.severity == Severity::Critical)
-            .count();
-        let high = self
-            .findings
-            .iter()
-            .filter(|f| f.severity == Severity::High)
-            .count();
-        let medium = self
-            .findings
-            .iter()
-            .filter(|f| f.severity == Severity::Medium)
-            .count();
-        let low = self
-            .findings
-            .iter()
-            .filter(|f| matches!(f.severity, Severity::Low | Severity::Info))
-            .count();
-        format!(
-            "<!doctype html><meta charset=utf-8><title>ADhammer report — {dom}</title>\
-             <style>\
-             :root{{color-scheme:light dark;--bg:#f7f8fc;--panel:#ffffff;--panel-2:#eef1f7;--line:#d8dde8;--text:#1a1f2c;--muted:#5a6577;--green:#0f7a4d;--amber:#996100;--red:#c62838;--blue:#1e5aa6;--code-bg:#eef1f7;--hop-bg:rgba(238,241,247,0.55);}}\
-             @media (prefers-color-scheme: dark){{:root:not([data-theme=\"light\"]){{color-scheme:dark;--bg:#0b1020;--panel:#131a2c;--panel-2:#10172a;--line:#2c3657;--text:#e8edf7;--muted:#98a4c7;--green:#5be49b;--amber:#ffcf66;--red:#ff6b7f;--blue:#7cc9ff;--code-bg:#0d1323;--hop-bg:rgba(11,16,32,0.45);}}}}\
-             :root[data-theme=\"dark\"]{{color-scheme:dark;--bg:#0b1020;--panel:#131a2c;--panel-2:#10172a;--line:#2c3657;--text:#e8edf7;--muted:#98a4c7;--green:#5be49b;--amber:#ffcf66;--red:#ff6b7f;--blue:#7cc9ff;--code-bg:#0d1323;--hop-bg:rgba(11,16,32,0.45);}}\
-             *{{box-sizing:border-box}}\
-             body{{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 Inter,Segoe UI,system-ui,sans-serif}}\
-             .wrap{{max-width:1240px;margin:0 auto;padding:32px 24px 56px}}\
-             h1,h2,h3,p{{margin:0}}\
-             code,pre{{font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}}\
-             code{{background:var(--code-bg);padding:3px 6px;border-radius:6px}}\
-             section{{margin-top:28px}}\
-             .hero{{margin-bottom:10px}}\
-             .hero p{{margin-top:12px;color:var(--muted);max-width:900px}}\
-             .hero-head{{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}}\
-             .subtitle{{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.04em}}\
-             .stats,.sev-grid,.score-grid{{display:grid;gap:12px}}\
-             .stats{{grid-template-columns:repeat(5,minmax(140px,1fr));margin:20px 0}}\
-             .sev-grid{{grid-template-columns:repeat(4,minmax(140px,1fr));margin:0 0 6px}}\
-             .score-grid{{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:12px}}\
-             .stat,.sev-card,.score-card,.panel,.finding,.path,.chain{{background:var(--panel);border:1px solid var(--line);border-radius:8px}}\
-             .stat,.sev-card,.score-card{{padding:14px 16px}}\
-             .stat b,.sev-card b,.score-card b{{display:block;font-size:25px;line-height:1.1}}\
-             .stat span,.sev-card span,.score-card span{{color:var(--muted);font-size:12px;text-transform:uppercase}}\
-             .sev-critical{{border-color:rgba(255,107,127,.45)}} .sev-high{{border-color:rgba(255,207,102,.45)}} .sev-medium{{border-color:rgba(124,201,255,.45)}}\
-             .sev-low{{border-color:rgba(152,164,199,.35)}}\
-             .panel{{padding:18px 20px}}\
-             .panel h2{{margin-bottom:12px}}\
-             .panel p{{color:var(--muted)}}\
-             .chip{{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--panel-2);margin-right:8px}}\
-             .chip-critical{{color:var(--red);border-color:var(--red)}}\
-             .chip-high{{color:var(--amber);border-color:var(--amber)}}\
-             .chip-medium{{color:var(--blue);border-color:var(--blue)}}\
-             .chip-low,.chip-info{{color:var(--muted)}}\
-             .chip-good{{color:var(--green);border-color:rgba(91,228,155,.5)}}\
-             .chip-warn{{color:var(--amber);border-color:rgba(255,207,102,.55)}}\
-             .muted{{color:var(--muted)}}\
-             .finding{{padding:18px 20px;margin:0 0 16px}}\
-             .finding-head{{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}}\
-             .finding h3{{margin-bottom:10px}}\
-             .meta{{display:grid;grid-template-columns:130px 1fr;gap:10px;margin:8px 0}}\
-             .meta .k{{color:var(--muted);font-weight:600}}\
-             .list{{margin:0;padding-left:18px;color:var(--text)}}\
-             .list li{{margin:4px 0}}\
-             .path{{padding:18px 20px;margin:0 0 16px}}\
-             .path-head{{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}}\
-             .route{{font-weight:700;font-size:16px}}\
-             .hop{{margin:12px 0 0;padding:12px 14px;border-left:3px solid var(--line);background:var(--hop-bg);border-radius:0 8px 8px 0}}\
-             .hop-top{{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}}\
-             .cmd{{display:block;margin-top:10px;padding:10px 12px;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;overflow:auto}}\
-             .theme-toggle{{position:fixed;top:16px;right:16px;z-index:100;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 12px;cursor:pointer;font:12px Inter,system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,0.12);user-select:none}}\
-             .theme-toggle:hover{{border-color:var(--muted)}}\
-             .todo{{color:var(--amber);font-style:italic;margin-top:10px}}\
-             .fix{{margin-top:10px;color:var(--green)}}\
-             .chain{{padding:14px 16px;margin:0 0 12px}}\
-             .chain p{{margin-top:6px;color:var(--muted)}}\
-             @media (max-width:900px){{.stats{{grid-template-columns:repeat(2,minmax(140px,1fr))}} .sev-grid{{grid-template-columns:repeat(2,minmax(140px,1fr))}} .meta{{grid-template-columns:1fr}} .wrap{{padding:24px 18px 42px}}}}\
-             .graph-wrap{{overflow-x:auto;padding:6px 2px;margin-top:12px}}\
-             .bh-wrap{{width:100%;max-width:100%;overflow-x:auto;margin-top:12px}}\
-             .bh-graph{{width:100%;height:auto;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--muted)}}\
-             .bh-edge{{stroke:var(--muted);stroke-width:1.4;opacity:0.6;color:var(--muted)}}\
-             .bh-node circle{{fill:var(--blue);stroke:var(--line);stroke-width:1.5}}\
-             .bh-node.bh-t0 circle{{fill:var(--red);stroke:var(--red);stroke-width:2}}\
-             .bh-node text{{fill:var(--text);font:11px ui-monospace,SFMono-Regular,Consolas,monospace;pointer-events:none}}\
-             .bh-node{{cursor:pointer}}\
-             .bh-graph{{cursor:grab}}\
-             .bh-dim{{opacity:0.15;transition:opacity 120ms}}\
-             .bh-node:not(.bh-dim),.bh-edge:not(.bh-dim){{transition:opacity 120ms}}\
-             .bh-footer{{fill:var(--muted);font:11px Inter,system-ui,sans-serif}}\
-             svg.graph{{min-width:100%;height:auto;display:block}}\
-             .node rect{{fill:var(--panel-2);stroke:var(--line);stroke-width:1.5}}\
-             .node text{{fill:var(--text);font:600 12px Inter,system-ui,sans-serif;text-anchor:middle;dominant-baseline:middle}}\
-             .node-source rect{{stroke:var(--blue)}}\
-             .node-inter rect{{stroke:var(--amber)}}\
-             .node-sink rect{{stroke:var(--red);stroke-width:2.5}}\
-             .edge{{stroke:var(--line);stroke-width:1.3;fill:none}}\
-             .edge-exec{{stroke:var(--green);stroke-width:2.4}}\
-             .edge-label{{fill:var(--muted);font:11px ui-monospace,Consolas,monospace;text-anchor:middle}}\
-             .arrow{{fill:var(--muted)}}\
-             .graph-note{{fill:var(--muted);font:12px Inter,system-ui,sans-serif}}\
-             .cov-wrap{{overflow-x:auto;margin-top:12px}}\
-             .cov{{border-collapse:collapse;width:100%;font-size:13px}}\
-             .cov th,.cov td{{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}}\
-             .cov th{{color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.04em}}\
-             @media print{{:root{{--bg:#fff;--panel:#fff;--panel-2:#f4f4f4;--text:#000;--muted:#333;--line:#bbb;--code-bg:#f0f0f0}}body{{background:#fff;color:#000;font-size:11pt}}.wrap{{padding:0;max-width:none}}.stat,.sev-card,.score-card,.panel,.finding,.path,.chain{{box-shadow:none;break-inside:avoid;page-break-inside:avoid}}details>*{{display:block !important}}details>summary{{display:none !important}}h2{{page-break-after:avoid}}a{{color:#000;text-decoration:underline}}}}\
-             </style>\
-             <button type=button class=theme-toggle id=theme-toggle aria-label=\"Toggle light/dark theme\" title=\"Toggle theme\">\u{2600}\u{FE0F} / \u{1F319}</button>\
-             <script>\
-             (function(){{try{{var k='adhammer-theme';var s=localStorage.getItem(k);if(s==='light'||s==='dark'){{document.documentElement.setAttribute('data-theme',s);}}var b=document.getElementById('theme-toggle');if(!b)return;b.addEventListener('click',function(){{var d=document.documentElement;var cur=d.getAttribute('data-theme');var mp=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var isDark=cur==='dark'||(!cur&&mp);var next=isDark?'light':'dark';d.setAttribute('data-theme',next);try{{localStorage.setItem(k,next);}}catch(e){{}}}});}}catch(e){{}}}})();\
-             </script>\
-             <div class=wrap>\
-             <div class=hero>\
-               <div class=hero-head>\
-                 <div>\
-                   <div class=subtitle>ADhammer passive audit report</div>\
-                   <h1>{dom}</h1>\
-                 </div>\
-                 <div class=subtitle>{date}</div>\
-               </div>\
-               <p>This report summarizes supported passive findings, control-path analysis, and attack-chain correlation from the current directory snapshot. Findings are grouped for fast operator review, with attack paths and mitigations kept copy-paste close.</p>\
-             </div>\
-             <div class=stats>\
-               <div class=stat><b>{findings}</b><span>Total findings</span></div>\
-               <div class=stat><b>{score}</b><span>Risk score</span></div>\
-               <div class=stat><b>{nodes}</b><span>Graph nodes</span></div>\
-               <div class=stat><b>{paths_count}</b><span>Attack paths</span></div>\
-               <div class=stat><b>{chains_count}</b><span>Attack chains</span></div>\
-             </div>\
-             <div class=sev-grid>\
-               <div class=\"sev-card sev-critical\"><b>{critical}</b><span>Critical</span></div>\
-               <div class=\"sev-card sev-high\"><b>{high}</b><span>High</span></div>\
-               <div class=\"sev-card sev-medium\"><b>{medium}</b><span>Medium</span></div>\
-               <div class=\"sev-card sev-low\"><b>{low}</b><span>Low / Info</span></div>\
-             </div>\
-             {baseline}\
-             {assurance}\
-             <section class=panel><h2>Risk by category</h2><div class=score-grid>{scores}</div></section>\
-             {coverage_areas}\
-             {coverage_phases}\
-             {coverage}\
-             {chains}\
-             <section class=panel><h2>Findings</h2><p>Each card shows why the condition matters, what it affects, and the shortest remediation text needed to brief an operator or stakeholder.</p></section>\
-             {findings_html}\
-             {graph}\
-             {bh_graph}\
-             {paths}\
-             {hash_footer}\
-             </div>",
-            dom = html_escape(&self.domain),
-            date = current_utc_date(),
-            findings = total_findings,
-            score = self.total_score,
-            nodes = self.graph_nodes,
-            paths_count = path_count,
-            chains_count = chain_count,
-            critical = critical,
-            high = high,
-            medium = medium,
-            low = low,
-            baseline = self.baseline_html(),
-            assurance = self.assurance_banner_html(),
-            scores = self.category_scores_html(),
-            coverage_areas = self.coverage_areas_html(),
-            coverage_phases = self.coverage_phases_html(),
-            coverage = self.coverage_html(),
-            chains = self.chains_html(),
-            findings_html = self.findings_html(),
-            graph = self.graph_svg_panel(),
-            bh_graph = self.bh_graph_panel(),
-            paths = self.paths_html(),
-            hash_footer = self.hash_footer_html(),
-        )
-    }
-
-    /// WS-BHG: the "Principal graph" panel — inline BloodHound-style SVG of every principal that
-    /// has an edge into/out of a Tier-0 node. Empty string when the caller didn't attach one.
-    ///
-    /// **1.4.8 audit fix:** the raw `bh_svg` string (set via [`Self::with_bh_svg`]) is now
-    /// scrubbed of the classic active-content attack surface — `<script>` /
-    /// `<iframe>` / `<foreignObject>` bodies, `on…=` event handlers, and
-    /// `javascript:` URLs in `href` / `xlink:href` — before being inlined into
-    /// the HTML report. Without this, any principal name / SID / DN from LDAP
-    /// that reached the SVG generator via `graph_bh::to_svg` unescaped would
-    /// execute as script in a browser opening the report.
-    fn bh_graph_panel(&self) -> String {
-        if self.bh_svg.is_empty() {
-            return String::new();
-        }
-        let safe_svg = sanitize_svg(&self.bh_svg);
-        format!(
-            "<section class=panel><h2>Principal graph</h2>\
-             <p>Every principal with a direct control-edge into or out of a Tier-0 node — \
-             <span style=\"color:var(--red)\">Tier-0</span> in a horizontal row, neighbors on \
-             concentric rings. Hover any node for its SID; hover an edge for the control primitive. \
-             Pruned to the first {} — the footer shows total vs. drawn.</p>\
-             <div class=bh-wrap>{}</div></section>",
-            graph_bh::MAX_NODES_DOCS,
-            safe_svg
-        )
-    }
-
-    /// WS-R1: the "Attack graph" panel — an inline, self-contained SVG of the cheapest
-    /// control paths to Tier-0 (see [`graph_svg`]). Empty string when there are no paths.
-    fn graph_svg_panel(&self) -> String {
-        let svg = graph_svg::attack_graph_svg(&self.top_paths);
-        if svg.is_empty() {
-            return String::new();
-        }
-        format!(
-            "<section class=panel><h2>Attack graph</h2>\
-             <p>The cheapest control paths to Tier-0, drawn as a graph — \
-             <span style=\"color:var(--blue)\">entry principal</span>, \
-             <span style=\"color:var(--amber)\">pivot</span>, \
-             <span style=\"color:var(--red)\">Tier-0 target</span>; \
-             <span style=\"color:var(--green)\">green</span> edges are hops adhammer can execute. \
-             Hover an edge for the hop.</p>\
-             <div class=graph-wrap>{svg}</div></section>"
-        )
-    }
-
-    /// **1.4.7 WS-CLEAN-REPORT**: green "hardened bill of health" banner shown only when
-    /// the scan produced zero findings. Turns an otherwise-empty findings page into an
-    /// affirmative assurance document — the target passed every tested control area.
-    /// Includes counts sourced from the WS-CTRLMAP roll-ups so a reader can immediately
-    /// see how much surface was actually exercised, not just "0 findings" in isolation.
-    fn assurance_banner_html(&self) -> String {
-        if !self.is_clean_bill() {
-            return String::new();
-        }
-        // Zero findings with ZERO executed checks is an INCOMPLETE scan (auth failed,
-        // DC unreachable, run bailed early) — NOT a clean bill of health. Rendering the
-        // affirmative "no vulnerabilities" banner here would make a broken scan read
-        // identical to a hardened DC. Emit an explicit inconclusive notice instead.
-        if self.coverage.is_empty() {
-            return "<section class=panel style=\"border:1px solid #c9962f;\
-                    background:linear-gradient(180deg,rgba(201,150,47,0.10),transparent 60%)\">\
-                    <h2 style=\"color:#c9962f\">&#9888; Inconclusive &mdash; no checks recorded</h2>\
-                    <p>This run surfaced no findings, but it also recorded <b>0</b> executed \
-                    checks. That usually means the scan could not reach or authenticate to the \
-                    target &mdash; not that the target is hardened. Treat this as an \
-                    <b>incomplete</b> assessment: re-run against a reachable DC with valid scope \
-                    before relying on the result.</p></section>"
-                .to_string();
-        }
-        let areas = self.coverage_by_area().len();
-        let phases = self.coverage_by_phase().len();
-        let checks = self.coverage.len();
-        // Preconditions-not-met heuristic: any coverage row whose remediation says
-        // Remote Registry / not present / not deployed → the check couldn't fully
-        // exercise its target. Surfaced honestly next to the assurance claim so a
-        // reader isn't misled about surface that wasn't reached.
-        let skipped_hint = self
-            .coverage
-            .iter()
-            .filter(|c| {
-                c.findings == 0
-                    && (c.remediation.contains("Remote Registry")
-                        || c.title.contains("not present")
-                        || c.title.contains("not installed"))
-            })
-            .count();
-        let skipped_line = if skipped_hint > 0 {
-            format!(
-                " <span class=muted>({skipped_hint} check(s) could not fully exercise their target — see the coverage matrix)</span>"
-            )
-        } else {
-            String::new()
-        };
-        format!(
-            "<section class=panel style=\"border:1px solid var(--green);background:linear-gradient(180deg,rgba(15,122,77,0.10),transparent 60%)\">\
-             <h2 style=\"color:var(--green)\">&#10003; No vulnerabilities identified</h2>\
-             <p><b>{checks}</b> passive checks ran across <b>{areas}</b> in-house control area(s) \
-             (<code>ADP-NN</code>; see <code>docs/CONTROL_AREAS.md</code>) and <b>{phases}</b> \
-             attacker-lifecycle phase(s). No condition tripped.{skipped_line}</p>\
-             <p class=muted>This is an assurance statement about what ADhammer's static + \
-             live-probe checks looked for on this run — not a claim of complete AD security. \
-             Kerberos + LDAP transport hardening, attack-graph paths to Tier-0, and control-area \
-             coverage are all in scope; runtime EDR, network segmentation, and human-process \
-             controls are not.</p></section>"
-        )
-    }
-
-    /// **1.4.7 WS-CLEAN-REPORT**: audit-trail footer with the report's content hash +
-    /// domain label. Always rendered — supports diffing across baselines, spot-checking
-    /// a shared report for tampering, and archive search by hash. Deterministic per
-    /// [`Self::content_hash`].
-    fn hash_footer_html(&self) -> String {
-        format!(
-            "<section class=panel style=\"border-style:dashed\">\
-             <h2>Report fingerprint</h2>\
-             <p class=muted>Deterministic sha256 of the canonical JSON serialization — same domain \
-             state on repeat scans yields the same fingerprint. Useful as an audit-trail identifier \
-             or a baseline-diff key.</p>\
-             <p><code>tool</code>: <code>adhammer {}</code></p>\
-             <p><code>domain</code>: <code>{}</code></p>\
-             <p><code>sha256</code>: <code class=fingerprint>{}</code></p></section>",
-            html_escape(&adhammer_core::build::long_version()),
-            html_escape(&self.domain),
-            self.content_hash(),
-        )
-    }
-
-    /// **1.4.7 WS-CTRLMAP**: HTML "Control-area coverage" panel — the in-house AD-pentest
-    /// taxonomy (`ADP-01..ADP-30`; see `docs/CONTROL_AREAS.md`) rolled up as `(area, tripped,
-    /// clean)`. Executive-level summary above the 58-row detail matrix — answers the
-    /// question "which control areas did this assessment exercise, and how did the target
-    /// score in each?" without any third-party methodology labels.
-    fn coverage_areas_html(&self) -> String {
-        let rollup = self.coverage_by_area();
-        if rollup.is_empty() {
-            return String::new();
-        }
-        let total_areas = rollup.len();
-        let clean_areas = rollup.iter().filter(|(_, t, _)| *t == 0).count();
-        let rows: String = rollup
-            .iter()
-            .map(|(area, t, c)| {
-                let (cls, status) = if *t == 0 {
-                    ("chip-good", format!("clean · {c} check(s)"))
-                } else {
-                    ("chip-warn", format!("{t} tripped · {c} clean"))
-                };
-                format!(
-                    "<tr><td><code>{}</code></td><td><span class=\"chip {}\">{}</span></td></tr>",
-                    html_escape(area),
-                    cls,
-                    html_escape(&status),
-                )
-            })
-            .collect();
-        format!(
-            "<section class=panel><h2>Control-area coverage</h2>\
-             <p>The <b>{total_areas}</b> AD-pentest control areas this assessment exercised — \
-             <b>{clean_areas}</b> came back fully clean. Codes are the in-house <code>ADP-NN</code> \
-             taxonomy (see <code>docs/CONTROL_AREAS.md</code>); each check in the matrix below \
-             carries one or more area tags, and this table rolls them up.</p>\
-             <div class=cov-wrap><table class=cov><thead><tr><th>Area</th><th>Result</th></tr></thead>\
-             <tbody>{rows}</tbody></table></div></section>"
-        )
-    }
-
-    /// **1.4.7 WS-CTRLMAP**: HTML "Kill-chain coverage" panel — generic offensive lifecycle
-    /// (enumeration → initial-access → privilege-escalation → lateral-movement → persistence
-    /// → domain-dominance). Rolled up as `(phase, tripped, clean)` in attacker-lifecycle
-    /// order, not alphabetical.
-    fn coverage_phases_html(&self) -> String {
-        let rollup = self.coverage_by_phase();
-        if rollup.is_empty() {
-            return String::new();
-        }
-        let rows: String = rollup
-            .iter()
-            .map(|(phase, t, c)| {
-                let (cls, status) = if *t == 0 {
-                    ("chip-good", format!("clean · {c} check(s)"))
-                } else {
-                    ("chip-warn", format!("{t} tripped · {c} clean"))
-                };
-                format!(
-                    "<tr><td><code>{}</code></td><td><span class=\"chip {}\">{}</span></td></tr>",
-                    html_escape(phase),
-                    cls,
-                    html_escape(&status),
-                )
-            })
-            .collect();
-        format!(
-            "<section class=panel><h2>Kill-chain coverage</h2>\
-             <p>Coverage by attacker-lifecycle phase — generic offensive terminology, no cert-body \
-             framing. Rows are in canonical lifecycle order (enumeration first, domain-dominance \
-             last), so a reader can walk down the phases the way an attacker would.</p>\
-             <div class=cov-wrap><table class=cov><thead><tr><th>Phase</th><th>Result</th></tr></thead>\
-             <tbody>{rows}</tbody></table></div></section>"
-        )
-    }
-
-    /// WS-R2 + 1.4.6 WS-COVERAGE-META: HTML "Check coverage" panel — the full registry roster
-    /// (tripped vs clean). Each row is expandable via `<details>` to show the check's title,
-    /// hypothetical impact ("what would happen if this had tripped"), remediation, and MITRE
-    /// techniques — populated from the tripped Finding (if any) or from
-    /// [`crate::describe_check`] fallback for clean rows.
-    fn coverage_html(&self) -> String {
-        if self.coverage.is_empty() {
-            return String::new();
-        }
-        let total = self.coverage.len();
-        let tripped = self.coverage.iter().filter(|c| c.findings > 0).count();
-        let clean = total - tripped;
-        let rows: String = self
-            .coverage
-            .iter()
-            .map(|c| {
-                let (cls, status, proof_cell) = if c.findings > 0 {
-                    (
-                        "chip-warn",
-                        format!("{} finding(s)", c.findings),
-                        "<span class=\"chip chip-good\" title=\"every finding has evidence + impact — enforced by CI\">&#10003; proof</span>",
-                    )
-                } else {
-                    (
-                        "chip-good",
-                        "clean".to_string(),
-                        "<span class=muted>—</span>",
-                    )
-                };
-                // Build the expandable card body — title + hypothetical impact + remediation +
-                // MITRE. Skip fields that are empty so unknown check IDs (in the fallback table)
-                // gracefully render just the ID row.
-                let mut card = String::new();
-                if !c.title.is_empty() {
-                    card.push_str(&format!(
-                        "<div class=cov-title>{}</div>",
-                        html_escape(&c.title)
-                    ));
-                }
-                let impact_label = if c.findings > 0 { "Impact" } else { "Hypothetical impact (what would happen if this had tripped)" };
-                if !c.hypothetical_impact.is_empty() {
-                    card.push_str(&format!(
-                        "<div class=cov-field><b>{impact_label}:</b> {}</div>",
-                        html_escape(&c.hypothetical_impact)
-                    ));
-                }
-                if !c.remediation.is_empty() {
-                    card.push_str(&format!(
-                        "<div class=cov-field><b>Remediation:</b> {}</div>",
-                        html_escape(&c.remediation)
-                    ));
-                }
-                if !c.mitre.is_empty() {
-                    let chips: String = c
-                        .mitre
-                        .iter()
-                        .map(|m| format!("<span class=\"chip chip-info\">{}</span>", html_escape(m)))
-                        .collect();
-                    card.push_str(&format!("<div class=cov-field><b>MITRE:</b> {chips}</div>"));
-                }
-                let details = if card.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        "<tr class=cov-details><td colspan=3><details><summary>Details</summary><div class=cov-card>{card}</div></details></td></tr>"
-                    )
-                };
-                format!(
-                    "<tr><td><code>{}</code></td><td><span class=\"chip {}\">{}</span></td><td>{}</td></tr>{}",
-                    html_escape(&c.id),
-                    cls,
-                    html_escape(&status),
-                    proof_cell,
-                    details,
-                )
-            })
-            .collect();
-        format!(
-            "<section class=panel><h2>Check coverage</h2>\
-             <p>All <b>{total}</b> passive checks ran — <b>{tripped}</b> tripped, <b>{clean}</b> clean. \
-             Click <em>Details</em> on any row to see what the check was looking for and its hypothetical \
-             impact, so a clean row is verifiable (not just \"the check didn't trip — maybe it's buggy\"). \
-             Every tripped row carries a ground-truth <b>proof</b> block; WS-PROOF-70 enforces this at CI time.</p>\
-             <div class=cov-wrap><table class=cov><thead><tr><th>Check</th><th>Result</th><th>Proof</th></tr></thead>\
-             <tbody>{rows}</tbody></table></div></section>"
-        )
+        html::render(self, &types)
     }
 
     /// WS-R2: Markdown "Check coverage" section (empty when no coverage was supplied).
@@ -1293,306 +700,6 @@ impl Report {
             ));
         }
         out.push('\n');
-        out
-    }
-
-    /// WS-19: HTML "Baseline diff" panel (empty when no baseline was supplied).
-    fn baseline_html(&self) -> String {
-        let Some(d) = &self.baseline_diff else {
-            return String::new();
-        };
-        let row = |items: String| -> String { format!("<ul class=list>{items}</ul>") };
-        let new_rows: String = d
-            .new
-            .iter()
-            .take(50)
-            .map(|e| {
-                format!(
-                    "<li><code>{}</code> {} <span class=muted>({})</span></li>",
-                    html_escape(&e.id),
-                    html_escape(&e.object),
-                    html_escape(&e.severity)
-                )
-            })
-            .collect();
-        let chg_rows: String = d
-            .severity_changed
-            .iter()
-            .take(50)
-            .map(|e| {
-                format!(
-                    "<li><code>{}</code> {} <span class=muted>{}→{}</span></li>",
-                    html_escape(&e.id),
-                    html_escape(&e.object),
-                    html_escape(&e.from),
-                    html_escape(&e.to)
-                )
-            })
-            .collect();
-        let res_rows: String = d
-            .resolved
-            .iter()
-            .take(50)
-            .map(|e| {
-                format!(
-                    "<li><code>{}</code> {} <span class=muted>({})</span></li>",
-                    html_escape(&e.id),
-                    html_escape(&e.object),
-                    html_escape(&e.severity)
-                )
-            })
-            .collect();
-        format!(
-            "<section class=panel><h2>Baseline diff</h2>\
-             <p>Compared against <code>{base}</code>: \
-             <span class=\"chip chip-high\">{n} new</span>\
-             <span class=\"chip chip-good\">{r} resolved</span>\
-             <span class=\"chip chip-medium\">{c} severity-changed</span>\
-             <span class=chip>{u} unchanged</span></p>\
-             {new_block}{chg_block}{res_block}</section>",
-            base = html_escape(&d.baseline),
-            n = d.summary.new,
-            r = d.summary.resolved,
-            c = d.summary.severity_changed,
-            u = d.summary.unchanged,
-            new_block = if new_rows.is_empty() {
-                String::new()
-            } else {
-                format!("<h3>New</h3>{}", row(new_rows))
-            },
-            chg_block = if chg_rows.is_empty() {
-                String::new()
-            } else {
-                format!("<h3>Severity changed</h3>{}", row(chg_rows))
-            },
-            res_block = if res_rows.is_empty() {
-                String::new()
-            } else {
-                format!("<h3>Resolved</h3>{}", row(res_rows))
-            },
-        )
-    }
-
-    fn category_scores_html(&self) -> String {
-        if self.category_scores.is_empty() {
-            return "<div class=score-card><b>0</b><span>No category scores</span></div>".into();
-        }
-        let mut out = String::new();
-        for (category, score) in &self.category_scores {
-            out.push_str(&format!(
-                "<div class=score-card><b>{}</b><span>{}</span></div>",
-                score,
-                html_escape(category)
-            ));
-        }
-        out
-    }
-
-    /// Explains the three evidence statuses above the finding cards, with a count for each.
-    fn evidence_legend_html(&self) -> String {
-        if self.findings.is_empty() {
-            return String::new();
-        }
-        let items: String = self
-            .evidence_counts()
-            .into_iter()
-            .map(|(status, count)| {
-                format!(
-                    "<li><span class=\"badge state state-{}\">{}</span> <b>{count}</b><p>{}</p></li>",
-                    status.as_str(),
-                    status.label(),
-                    status.meaning()
-                )
-            })
-            .collect();
-        format!("<ul class=state-legend aria-label=\"Evidence status\">{items}</ul>")
-    }
-
-    fn findings_html(&self) -> String {
-        let mut out = String::new();
-        for sev in SEV_ORDER {
-            let batch: Vec<_> = self
-                .findings
-                .iter()
-                .filter(|f| f.severity == *sev)
-                .collect();
-            if batch.is_empty() {
-                continue;
-            }
-            out.push_str(&format!(
-                "<section><div class=panel><h2>{}</h2><p>{} finding(s) in this band.</p></div></section>",
-                sev_name(*sev),
-                batch.len()
-            ));
-            for f in batch {
-                let mitre = if f.mitre.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        "<div class=meta><div class=k>MITRE</div><div>{}</div></div>",
-                        html_escape(
-                            &f.mitre
-                                .iter()
-                                .map(|m| format!("{} {}", m.id, m.name))
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        )
-                    )
-                };
-                let impact = f
-                    .impact
-                    .as_ref()
-                    .map(|s| {
-                        format!(
-                            "<div class=meta><div class=k>Impact</div><div>{}</div></div>",
-                            html_escape(s)
-                        )
-                    })
-                    .unwrap_or_default();
-                // WS-UX-NEXTACTION (1.5.1): the copy-pasteable next command, routed through
-                // the same Finding::next_command() mapper the CLI/guided card uses.
-                let next = f
-                    .next_command()
-                    .map(|nc| {
-                        format!(
-                            "<div class=meta><div class=k>Next</div><div><code>{}</code></div></div>",
-                            html_escape(&nc.command)
-                        )
-                    })
-                    .unwrap_or_default();
-                let filter_severity = if f.severity == Severity::Info {
-                    "low"
-                } else {
-                    sev_class(f.severity)
-                };
-                out.push_str(&format!(
-                    "<article class=\"finding finding-{sev_class}\" data-severity=\"{filter_severity}\">\
-                       <div class=finding-head>\
-                         <span class=\"chip chip-{sev_class}\">{sev}</span>\
-                         <span class=\"chip state state-{state}\">{state_label}</span>\
-                         <span class=chip>{id}</span>\
-                         <span class=chip>{category}</span>\
-                         <span class=\"chip {affected_chip}\">{affected_count} affected</span>\
-                         {baseline_chip}\
-                       </div>\
-                       <h3>{title}</h3>\
-                       <div class=meta><div class=k>Why</div><div>{detail}</div></div>\
-                       {evidence}\
-                       {wire}\
-                       {mitre}\
-                       <div class=meta><div class=k>Affected</div><div>{affected}</div></div>\
-                       {impact}\
-                       <div class=meta><div class=k>Remediation</div><div>{remediation}</div></div>\
-                       {next}\
-                     </article>",
-                    sev_class = sev_class(f.severity),
-                    filter_severity = filter_severity,
-                    sev = html_escape(sev_name(f.severity)),
-                    state = evidence_status(f).as_str(),
-                    state_label = evidence_status(f).label(),
-                    id = html_escape(&f.id),
-                    category = html_escape(cat_label(f.category)),
-                    affected_chip = if f.affected.is_empty() {
-                        "muted"
-                    } else {
-                        "chip-good"
-                    },
-                    baseline_chip = {
-                        let t = self.baseline_tag(&f.id);
-                        if t.is_empty() {
-                            String::new()
-                        } else {
-                            format!("<span class=\"chip chip-warn\">{}</span>", html_escape(t.trim()))
-                        }
-                    },
-                    affected_count = f.affected.len(),
-                    title = html_escape(&f.title),
-                    detail = html_escape(&f.detail),
-                    evidence = if f.evidence.is_empty() {
-                        String::new()
-                    } else {
-                        let rows: String = f
-                            .evidence
-                            .iter()
-                            .map(|e| {
-                                format!(
-                                    "<div class=ev><code>{}</code> = <code>{}</code></div>",
-                                    html_escape(&e.source),
-                                    html_escape(&e.value)
-                                )
-                            })
-                            .collect();
-                        format!("<div class=meta><div class=k>Evidence (ground truth)</div><div>{rows}</div></div>")
-                    },
-                    wire = wire_html(&f.exchange),
-                    mitre = mitre,
-                    affected = affected_html(&f.affected),
-                    impact = impact,
-                    remediation = html_escape(&f.remediation),
-                    next = next,
-                ));
-            }
-        }
-        out
-    }
-
-    /// The kill-chain section: each route to Tier-0 hop by hop, with the command that walks
-    /// the hop and the change that removes it.
-    fn paths_html(&self) -> String {
-        if self.top_paths.is_empty() {
-            return String::new();
-        }
-        let mut out = String::from(
-            "<section><div class=panel><h2>Attack paths to Tier-0</h2><p>These are the cheapest control paths in the graph. Every hop keeps the suggested command or clearly says when executor support is still missing.</p></div></section>",
-        );
-        for p in &self.top_paths {
-            out.push_str(&format!(
-                "<article class=path><div class=path-head><div><div class=route>{route}</div><div class=muted>cost {cost}</div></div><div>{exec}</div></div>",
-                route = html_escape(&p.render()),
-                cost = p.cost,
-                exec = if p.fully_executable() {
-                    "<span class=\"chip chip-good\">every hop executable</span>"
-                } else {
-                    "<span class=\"chip chip-warn\">manual/context gaps remain</span>"
-                },
-            ));
-            for (i, s) in p.steps.iter().enumerate() {
-                let cmd = match &s.command {
-                    Some(c) => format!("<code class=cmd>{}</code>", html_escape(c)),
-                    None => "<div class=todo>no executor yet — detection only</div>".into(),
-                };
-                out.push_str(&format!(
-                    "<div class=hop><div class=hop-top><b>{n}. {edge}</b><span class=muted>{from} -> {to}</span></div><div>{impact}</div>{cmd}\
-                     <div class=fix>fix: {fix}</div></div>",
-                    n = i + 1,
-                    edge = s.edge,
-                    from = html_escape(&s.from),
-                    to = html_escape(&s.to),
-                    impact = html_escape(s.impact),
-                    cmd = cmd,
-                    fix = html_escape(s.mitigation),
-                ));
-            }
-            out.push_str("</article>");
-        }
-        out
-    }
-
-    fn chains_html(&self) -> String {
-        let present: Vec<_> = self.composite_chains.iter().filter(|c| c.present).collect();
-        if present.is_empty() {
-            return String::new();
-        }
-        let mut out = String::from(
-            "<section><div class=panel><h2>Attack chains</h2><p>Composite chains highlight combinations that raise impact beyond any single finding on its own.</p></div></section>",
-        );
-        for c in present {
-            out.push_str(&format!(
-                "<article class=chain><div><span class=\"chip chip-critical\">Chain</span><b>{title}</b></div><p>{impact}</p></article>",
-                title = html_escape(c.title),
-                impact = html_escape(c.impact),
-            ));
-        }
         out
     }
 
@@ -2060,16 +1167,6 @@ fn sev_short(s: Severity) -> &'static str {
     }
 }
 
-fn sev_class(s: Severity) -> &'static str {
-    match s {
-        Severity::Critical => "critical",
-        Severity::High => "high",
-        Severity::Medium => "medium",
-        Severity::Low => "low",
-        Severity::Info => "info",
-    }
-}
-
 fn cat_label(c: Category) -> &'static str {
     match c {
         Category::PrivilegedAccounts => "Privileged Accounts",
@@ -2077,32 +1174,6 @@ fn cat_label(c: Category) -> &'static str {
         Category::StaleObjects => "Stale Objects",
         Category::Anomalies => "Anomalies",
     }
-}
-
-fn affected_html(values: &[String]) -> String {
-    if values.is_empty() {
-        return "<span class=muted>none recorded</span>".into();
-    }
-    if values.len() <= 6 {
-        let mut out = String::from("<ul class=list>");
-        for value in values {
-            out.push_str(&format!("<li>{}</li>", html_escape(value)));
-        }
-        out.push_str("</ul>");
-        return out;
-    }
-
-    let mut out = String::new();
-    let summary = format!("{} objects / principals", values.len());
-    out.push_str(&format!(
-        "<details><summary>{}</summary><ul class=list>",
-        html_escape(&summary)
-    ));
-    for value in values {
-        out.push_str(&format!("<li>{}</li>", html_escape(value)));
-    }
-    out.push_str("</ul></details>");
-    out
 }
 
 pub(crate) fn html_escape(s: &str) -> String {
@@ -2116,102 +1187,9 @@ pub(crate) fn html_escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn domain_display_name(domain: &str) -> String {
-    let labels = domain
-        .split(',')
-        .filter_map(|part| {
-            let (key, value) = part.trim().split_once('=')?;
-            key.eq_ignore_ascii_case("dc")
-                .then_some(value.trim())
-                .filter(|value| !value.is_empty())
-        })
-        .collect::<Vec<_>>();
-    if labels.is_empty() {
-        domain.to_string()
-    } else {
-        labels.join(".")
-    }
-}
-
-fn severity_band_html(
-    total: usize,
-    critical: usize,
-    high: usize,
-    medium: usize,
-    low: usize,
-) -> String {
-    let share = |count: usize| {
-        if total == 0 {
-            0.0
-        } else {
-            count as f64 * 100.0 / total as f64
-        }
-    };
-    format!(
-        "<div class=risk-band>\
-           <div class=risk-track aria-label=\"Severity distribution: {critical} critical, {high} high, {medium} medium, {low} low or informational\">\
-             <span class=risk-critical style=\"--share:{critical_share:.3}\"></span>\
-             <span class=risk-high style=\"--share:{high_share:.3}\"></span>\
-             <span class=risk-medium style=\"--share:{medium_share:.3}\"></span>\
-             <span class=risk-low style=\"--share:{low_share:.3}\"></span>\
-           </div>\
-           <div class=risk-legend>\
-             <span><b>{critical}</b>Critical</span>\
-             <span><b>{high}</b>High</span>\
-             <span><b>{medium}</b>Medium</span>\
-             <span><b>{low}</b>Low / Info</span>\
-           </div>\
-         </div>",
-        critical_share = share(critical),
-        high_share = share(high),
-        medium_share = share(medium),
-        low_share = share(low),
-    )
-}
-
 fn collapse_ws(s: &str) -> String {
     // Squash internal newlines/tabs so MD list items and TXT lines stay single-line.
     s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// WS-WPT session 2: HTML render for a finding's wire-exchange transcript. Returns "" when the
-/// exchange is empty (renders as nothing — keeps the finding card compact for pre-WPT checks).
-/// Rendered as an expandable `<details>` block so the report stays scannable but full transcripts
-/// are one click away.
-fn wire_html(exchange: &[adhammer_core::WireExchange]) -> String {
-    if exchange.is_empty() {
-        return String::new();
-    }
-    let rows: String = exchange
-        .iter()
-        .map(|w| {
-            let arrow = match w.direction {
-                adhammer_core::WireDirection::Sent => "→",
-                adhammer_core::WireDirection::Recv => "←",
-            };
-            let opnum = w
-                .opnum
-                .map(|n| format!(" <span class=muted>opnum={n}</span>"))
-                .unwrap_or_default();
-            let hex = w
-                .raw_hex
-                .as_ref()
-                .map(|h| format!("<div class=wire-hex><code>{}</code></div>", html_escape(h)))
-                .unwrap_or_default();
-            format!(
-                "<div class=wire-frame><span class=chip>{layer:?}</span> <b>{arrow}</b> <code>{summary}</code>{opnum}{hex}</div>",
-                layer = w.layer,
-                arrow = arrow,
-                summary = html_escape(&w.summary),
-                opnum = opnum,
-                hex = hex,
-            )
-        })
-        .collect();
-    format!(
-        "<div class=meta><div class=k>Wire exchange</div><div><details class=wire><summary>{} frame(s) — click to expand</summary>{rows}</details></div></div>",
-        exchange.len(),
-    )
 }
 
 /// WS-WPT session 2: Markdown lines for the wire exchange under a finding. Empty string when
@@ -2375,8 +1353,9 @@ fn sanitize_svg(svg: &str) -> String {
                 continue;
             }
         }
-        cleaned.push(bytes[i] as char);
-        i += 1;
+        let ch = out[i..].chars().next().unwrap();
+        cleaned.push(ch);
+        i += ch.len_utf8();
     }
     // Neutralise dangerous URL schemes in href/xlink:href by replacing the
     // scheme prefix with a safe #. Case-insensitive prefix match on the value.
@@ -2515,9 +1494,12 @@ mod tests {
         );
         assert!(json.contains("A-CleanCheck"), "clean check listed in JSON");
         let html = r.to_html();
-        assert!(html.contains("Check coverage"));
+        assert!(html.contains("1 open · 1 closed"));
         assert!(html.contains("A-Esc15") && html.contains("A-CleanCheck"));
-        assert!(html.contains("clean"), "clean status rendered in HTML");
+        assert!(
+            html.contains("Found nothing"),
+            "clean status rendered in HTML"
+        );
         let md = r.to_markdown();
         assert!(md.contains("## Check coverage"));
         assert!(md.contains("| `A-CleanCheck` | clean |"));
@@ -2530,7 +1512,7 @@ mod tests {
         // Empty coverage → no section, no JSON field (skip_serializing_if).
         let r = empty_report(vec![mk_finding("A-X", Severity::Low, "x")]);
         assert!(!r.to_json().contains("\"coverage\""));
-        assert!(!r.to_html().contains("Check coverage"));
+        assert!(!r.to_html().contains(r#"class="wall""#));
         assert!(!r.to_markdown().contains("## Check coverage"));
     }
 
@@ -2561,9 +1543,12 @@ mod tests {
             (2, 1),
             &RiskConfig::default(),
         );
-        let html = r.to_html();
-        assert!(html.contains("Attack graph"));
-        assert!(html.contains("<svg class=graph"));
+        let html = r.with_coverage(vec![("P-DcsyncPath", 0)]).to_html();
+        assert!(html.contains("Access paths"));
+        assert!(html.contains(r#"<svg class="wide drawing""#));
+        assert!(html.contains(r#"<svg class="narrow drawing""#));
+        assert!(html.contains(r#"<details class="next"><summary>Next</summary>"#));
+        assert!(html.contains("adhammer attack dcsync --user krbtgt"));
     }
 
     #[test]
@@ -2576,9 +1561,10 @@ mod tests {
         .with_coverage(vec![("A-Esc8", 1)]);
         let html = r.to_html();
         assert!(html.contains("<meta name=\"viewport\""));
-        assert!(html.contains("id=\"report-graph-data\""));
-        assert!(html.contains("data-severity=\"critical\""));
-        assert!(html.contains("Remediation roadmap"));
+        assert!(html.contains(r#"data-check="A-Esc8""#));
+        assert!(html.contains(r#"data-level="Critical""#));
+        assert!(html.contains("<h4>Steps</h4>"));
+        assert!(html.contains("ADCS relay exposure"));
         assert!(!html.contains("__REPORT_"));
         assert!(!html.contains("__DOMAIN_"));
     }
@@ -2611,12 +1597,12 @@ mod tests {
 
     #[test]
     fn html_carries_light_and_dark_theme_layers() {
-        // The premium report ships dark-first tokens plus an explicit light theme, a
+        // The report follows the system and ships explicit light and dark themes, a
         // persisted toggle, print CSS, and no external assets.
         let html = empty_report(vec![]).to_html();
         assert!(
             html.contains(":root {") && html.contains("color-scheme: dark"),
-            "dark-first token layer missing"
+            "dark token layer missing"
         );
         assert!(
             html.contains(":root[data-theme=\"light\"]"),
@@ -2629,14 +1615,16 @@ mod tests {
             "print stylesheet must ship so the report prints/PDFs cleanly"
         );
         assert!(
-            html.contains("details > * { display: block !important; }"),
-            "print must force <details> open so nothing is hidden on paper"
+            html.contains(
+                ".job > details::details-content { display: block; content-visibility: visible }"
+            ),
+            "print must force the fix steps open"
         );
         // P1d: provenance — the fingerprint footer names the tool build.
         // Version is derived from CARGO_PKG_VERSION so the assertion survives workspace bumps.
         let expected_version = format!("adhammer {}", env!("CARGO_PKG_VERSION"));
         assert!(
-            html.contains("<code>tool</code>") && html.contains(&expected_version),
+            html.contains("Report schema ") && html.contains(&expected_version),
             "report must carry tool-version provenance ({expected_version})"
         );
         // Toggle UI + JS + localStorage.
@@ -2646,7 +1634,7 @@ mod tests {
             "localStorage key for theme persistence missing"
         );
         // Tokens the JS/CSS both need — the sanity that no hardcoded hex remained on hop/code/cmd.
-        assert!(html.contains("--code-bg") && html.contains("var(--code-bg)"));
+        assert!(html.contains("--tint:") && html.contains("background: var(--tint)"));
         assert!(
             !html.contains("background:#0d1323"),
             "hardcoded code bg must be token-driven"
@@ -2679,7 +1667,8 @@ mod tests {
         assert!(json.contains("\"A-Old\"")); // resolved
         let txt = r.to_text_summary(10);
         assert!(txt.contains("Baseline (prior.json): +1 new / -1 resolved"));
-        assert!(r.to_html().contains("Baseline diff"));
+        assert!(r.to_html().contains("Earlier audit"));
+        assert!(r.to_html().contains("[NEW]"));
     }
 
     #[test]
@@ -2764,7 +1753,7 @@ mod tests {
             "html missing wire block\n{html}"
         );
         assert!(
-            html.contains("<details class=wire"),
+            html.contains(r#"<details class="wire">"#),
             "html wire not <details>"
         );
 
@@ -2922,20 +1911,10 @@ mod tests {
         ]);
         assert!(r.is_clean_bill(), "empty findings = clean bill");
         let html = r.to_html();
-        // Green assurance banner MUST appear.
-        assert!(
-            html.contains("No vulnerabilities identified"),
-            "clean-bill HTML must render the green assurance banner"
-        );
-        // Counts sourced from WS-CTRLMAP roll-ups appear.
-        assert!(
-            html.contains("in-house control area"),
-            "banner must reference the control-area taxonomy"
-        );
-        assert!(
-            html.contains("attacker-lifecycle phase"),
-            "banner must reference kill-chain phases"
-        );
+        assert!(html.contains("No findings were reported."));
+        assert!(html.contains("This is not an all-clear."));
+        assert!(html.contains("Control area"));
+        assert!(html.contains("Kill-chain phase"));
     }
 
     #[test]
@@ -2950,7 +1929,7 @@ mod tests {
             "zero-coverage scan must NOT render the affirmative assurance banner"
         );
         assert!(
-            html.contains("Inconclusive") && html.contains("0</b> executed"),
+            html.contains("Inconclusive") && html.contains("no checks recorded"),
             "zero-coverage scan must render the inconclusive notice"
         );
     }
@@ -2963,8 +1942,9 @@ mod tests {
         let html = r.to_html();
         // Green banner MUST NOT appear on a dirty report — that would be misleading.
         assert!(
-            !html.contains("No vulnerabilities identified"),
-            "dirty report must not render the green banner"
+            !html.contains("No vulnerabilities identified")
+                && !html.contains("No findings were reported."),
+            "dirty report must not render the empty state"
         );
     }
 
@@ -3126,7 +2106,10 @@ mod next_command_render_tests {
             "next command missing from HTML report"
         );
         assert!(
-            html.contains(">Next<"),
+            html.contains(r#"<details class="next"><summary>Next</summary><code>"#)
+                && html.contains(
+                    "This command acts on the domain and can change it. Run it only with permission."
+                ),
             "Next label missing from HTML report"
         );
     }
