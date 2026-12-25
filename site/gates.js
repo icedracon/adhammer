@@ -7,7 +7,7 @@ const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&qu
 view.scrollLeft=(view.scrollWidth-view.clientWidth)*.38
 
 const film=$('.intro-film'),reel=$('.reel'),[sound,skip]=reel.children;let over=true,run=0,shown=false
-const done=()=>{over=true;run++;reel.classList.remove('on');film.style.transition='opacity .5s';root.classList.remove('intro','lit','glow','opening','hell','slam','wide');caption()}
+const done=()=>{over=true;run++;reel.classList.remove('on');film.style.transition='opacity .5s';root.classList.remove('intro','lit','glow','opening','hell','ask','slam','wide');caption()}
 const caption=()=>{sound.lastElementChild.textContent=over?(shown?'Replay with sound':'Play with sound'):film.muted?'Play with sound':'Mute'}
 document.addEventListener('click',e=>{if(!over&&e.target.closest('a[data-gate]'))done()},true)
 
@@ -44,7 +44,7 @@ function frame(t){
 }
 function hell(loud){
   const me=++run,gone=()=>over||me!==run;let began=false,stall
-  over=false;root.classList.toggle('tall',innerWidth<901);reel.hidden=false;reel.classList.add('on');root.classList.remove('slam','wide');root.classList.add('intro','hell','opening')
+  over=false;root.classList.toggle('tall',innerWidth<901);reel.hidden=false;reel.classList.add('on');root.classList.remove('ask','slam','wide');root.classList.add('intro','hell','opening')
   film.style.transition='';frame(0);film.muted=!loud;film.volume=.85;caption()
   const small=innerWidth<901,q=small?'-s':'',src=`assets/gates/hell${q}.mp4`
   if(film.getAttribute('src')!==src){film.poster=`assets/gates/hell-first${q}.avif`;film.preload='auto';film.src=src}else if(film.currentTime)film.currentTime=0
@@ -73,8 +73,16 @@ sound.addEventListener('click',()=>{
 skip.addEventListener('click',()=>{done();sound.focus({preventScroll:true})})
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!over&&root.classList.contains('hell'))done()})
 addEventListener('scroll',()=>{if(!over&&root.classList.contains('hell')&&scrollY>innerHeight*.5)done()},{passive:true})
-document.addEventListener('visibilitychange',()=>{if(!over&&root.classList.contains('hell'))document.hidden?film.pause():film.play().catch(()=>{})})
-if(root.classList.contains('hell'))hell(false);else if(root.classList.contains('intro'))drawn()
+document.addEventListener('visibilitychange',()=>{if(!over&&root.classList.contains('hell')&&!root.classList.contains('ask'))document.hidden?film.pause():film.play().catch(()=>{})})
+// Browsers allow sound only after a click, so the opening waits for an answer. Without one it starts silently.
+function ask(){
+  const box=$('.query'),fit=()=>root.classList.contains('ask')&&frame(0)
+  const start=(loud,by)=>{if(!root.classList.contains('ask'))return;hell(loud);if(by)sound.focus({preventScroll:true})}
+  over=false;root.classList.add('opening');fit();addEventListener('resize',fit)
+  for(const b of box.querySelectorAll('button'))b.addEventListener('click',()=>start('loud' in b.dataset,true))
+  $('.ask-time').addEventListener('animationend',()=>start(false,box.contains(document.activeElement)))
+}
+if(root.classList.contains('ask')&&film.canPlayType('video/mp4'))ask();else if(root.classList.contains('hell'))hell(false);else if(root.classList.contains('intro'))drawn()
 if((innerWidth>900||innerWidth/hero.clientHeight<=.7)&&film.canPlayType('video/mp4')&&!root.classList.contains('late'))reel.hidden=false
 
 const dim=document.createElementNS('http://www.w3.org/2000/svg','path');dim.id='dim';dim.setAttribute('fill-rule','evenodd');$('.gates').prepend(dim)

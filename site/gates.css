@@ -84,6 +84,12 @@ html{color-scheme:dark}.sheet{scrollbar-width:thin;scrollbar-color:#565b63 trans
 .deep{margin-top:22px}.deep a{display:inline-block;padding:6px 0}
 
 .cmd span{white-space:nowrap}
+.query{display:none}.intro.hell.ask .query{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:90px var(--pad) 40px;text-align:center;background:radial-gradient(70% 60% at 50% 52%,#0d0503e0,#0b05048c)}
+.query p{font:400 clamp(52px,min(6.4cqw,13cqh),112px)/.98 Shoulders,Inter,sans-serif;letter-spacing:-.004em;text-wrap:balance}.ask-row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.ask-row .btn{min-width:184px;min-height:54px}.query small{color:#dcdee0;font-size:16px;line-height:1.45;text-wrap:balance}
+.ask-time{position:absolute;inset:auto 0 0;height:3px;background:var(--hot);transform-origin:0 50%;animation:wait 12s linear both}@keyframes wait{from{transform:scaleX(0)}}
+.motion.ask .query>:not(.ask-time){animation:arrive .5s cubic-bezier(.23,1,.32,1) both}
+.intro.hell.ask .reel{display:none}
+@media (max-width:480px){.ask-row{width:100%;flex-direction:column}.ask-row .btn{width:100%}}
 /*ui*/
 :root{--out:cubic-bezier(.23,1,.32,1)}::selection{background:#f1efeb;color:#111315}
 .gi{display:block;width:48px;height:48px;flex:none;overflow:visible}.gi .lit{fill:currentColor;transform:scaleX(.08);transform-box:fill-box;transform-origin:50% 50%;opacity:0;transition:transform .26s var(--out),opacity .12s}.gi g{transition:color .16s}
