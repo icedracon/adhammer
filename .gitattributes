@@ -1,0 +1,3 @@
+# Keep Debian packaging files LF so Windows core.autocrlf cannot corrupt them.
+# dpkg-source rejects CRLF in debian/source/format and CRLF breaks debian/rules.
+debian/** text eol=lf
