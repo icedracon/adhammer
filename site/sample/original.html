@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-K9Vg3FOARx1G80nr5KgA26pJepejO0umtGpuw0cz1nk='; font-src data:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-84+A7bpaU/glbIM/lKizfs8MoAiO91aRijuQ85RFSuI='; font-src data:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/png" href="/assets/gates/icon.png">
 <title>Active Directory Audit Report Example | ADhammer</title>
 <meta name="description" content="Explore a sample Active Directory audit report with 14 findings and 4 paths to Tier-0. Follow one path to Domain Admins and compare it with the rescan.">
@@ -155,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nodes = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
     const parts = [row.dataset.index, row.dataset.state];
     while (nodes.nextNode()) {
-      if (!nodes.currentNode.parentElement.closest('.next')) parts.push(nodes.currentNode.data);
+      if (!nodes.currentNode.parentElement.closest('.next,.try')) parts.push(nodes.currentNode.data);
     }
     return parts.join(' ').toLowerCase();
   }
@@ -270,6 +270,23 @@ document.addEventListener('DOMContentLoaded', () => {
     button.addEventListener('click', () => {
       document.body.classList.toggle('work-only', button.id === 'work');
       window.print();
+    });
+  }
+  for (const button of all('.copy')) {
+    const code = button.previousElementSibling;
+    let timer;
+    button.addEventListener('click', async () => {
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        copied = true;
+      } catch {
+        getSelection().selectAllChildren(code);
+        try { copied = document.execCommand('copy'); } catch {}
+      }
+      button.textContent = copied ? 'Copied' : 'Press Ctrl+C';
+      clearTimeout(timer);
+      timer = setTimeout(() => { button.textContent = 'Copy'; }, 2000);
     });
   }
   window.addEventListener('afterprint', () => document.body.classList.remove('work-only'));
@@ -463,6 +480,10 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--focus) }
 .matches { white-space: pre-wrap; margin-bottom: 10px }
 .matches::first-line { font: 600 15px/1.8 Inter,sans-serif; color: var(--muted) }
 .meta { padding: 10px 20px 10px 6px; border-top: 1px solid var(--line); font-size: 15px }
+.try { margin: 26px 0; padding: 20px 0; border-block: 1px solid var(--line) }
+.cmd { display: flex; align-items: flex-start; gap: 14px; background: var(--tint); padding: 12px 14px; margin: 12px 0 }
+.cmd pre { flex: 1; min-width: 0; margin: 0 }
+.copy { flex: none; min-width: 84px; justify-content: center }
 .fold { border-top: 1px solid var(--line) }
 .fold > summary { display: flex; min-height: 58px; gap: 18px }
 .fold > div { padding: 0 0 20px }
@@ -582,6 +603,8 @@ td { font: 14px/1.5 Consolas, monospace }
   .meta { margin-left: -36px }
   section { margin-top: 36px }
   #checks,#about { margin-top: 42px; padding-top: 20px }
+  .cmd { flex-direction: column }
+  .cmd pre { width: 100% }
 }
 @media screen and (max-width:370px) {
   .controls { grid-template-columns: minmax(0,1fr) }
@@ -634,9 +657,24 @@ td { font: 14px/1.5 Consolas, monospace }
   .inside h4 { display: none }
   .inside li + li,.note { margin-top: 4px }
 }
-</style></head><body><a class="skip" href="#fixes">Skip to fixes</a><aside class="wrap" style="padding-block:14px;border-bottom:1px solid var(--line)"><b>Original audit · invented data for corp.local.</b> Made with ADhammer 1.8.0. Validation commands, the build hash and the report fingerprint are removed; the forest administrator group is labeled by RID.<br><a style="color:inherit" href="original.json">View JSON</a> · <a style="color:inherit" href="rescan.html">See the rescan</a> · <a style="color:inherit" href="../#rescan">Back to the two audits compared</a></aside><header><div class="wrap mast">
+
+.inside > * { min-width: 0 }
+.try .cmd pre { text-wrap: balance }
+.printed { margin: 12px 0 18px; padding: 12px 14px; border: 1px solid var(--line); background: var(--paper) }
+.printed h5 { margin: 0 0 6px; color: var(--muted); font-size: 14px }
+.printed pre { max-width: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink) }
+.printed small { display: block; margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--muted) }
+@media print {
+  .inside .proof { display: block !important }
+  .inside .proof > :not(.try) { display: none }
+  .inside .try h4 { display: block }
+  .try { margin: 8px 0; padding: 8px 0; break-inside: avoid }
+  .try .cmd, .printed { padding: 6px 10px; margin: 6px 0 }
+  .try pre { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible }
+}
+</style></head><body><a class="skip" href="#fixes">Skip to fixes</a><aside class="wrap" style="padding-block:14px;border-bottom:1px solid var(--line)"><b>Original audit · invented data for corp.local.</b> Made with ADhammer 1.8.0 plus the "Check it yourself" section, which arrives in 1.8.1. Each finding shows ADhammer's own read-only command (adhammer scan --only ...) and what it prints on this invented data. Commands that act on a domain, the build hash and the report fingerprint are removed; the forest administrator group is labeled by RID.<br><a style="color:inherit" href="original.json">View JSON</a> · <a style="color:inherit" href="rescan.html">See the rescan</a> · <a style="color:inherit" href="../#rescan">Back to the two audits compared</a></aside><header><div class="wrap mast">
     <div class="brand"><img width="40" height="40" src="data:image/webp;base64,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" alt="">ADhammer</div>
-    <div class="identity"><b>DC=corp,DC=local</b><time>2026-12-25 UTC</time></div>
+    <div class="identity"><b>DC=corp,DC=local</b><time>2026-12-28 UTC</time></div>
     <nav aria-label="Report"><a href="#fixes">Fixes</a><a href="#checks">Checks</a><a href="#about">About</a></nav>
     <div class="actions js"><button type="button" data-theme-toggle aria-label="Dark theme"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
     <button class="print" type="button"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 20 20"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5zM14 9h2"/></svg>Print</button></div></div></header><main class="wrap"><section id="overview"><div class="counts"><b>14 findings · 61 checks</b><span class="severity s0"><i aria-hidden="true"></i>3 critical</span><span class="severity s1"><i aria-hidden="true"></i>4 high</span><span class="severity s2"><i aria-hidden="true"></i>5 medium</span><span class="severity s3"><i aria-hidden="true"></i>2 low</span></div><h1>Start with IT-Ops in Domain Admins.</h1><p class="lead"><strong>3 of the 4 listed paths use this link.</strong> <span>IT-Ops is a member of Domain Admins.</span></p>
@@ -727,7 +765,7 @@ td { font: 14px/1.5 Consolas, monospace }
     <select id="level" aria-label="All severities"><option value="">All severities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select><select id="status" aria-label="All evidence"><option value="">All evidence</option><option>Observed</option></select>
     <label class="pending"><input type="checkbox" id="unfinished">Unfinished only</label></div>
     <div class="tools"><details class="legend"><summary>What the evidence labels mean</summary><p><b>Observed</b> (14) · The condition is in the data this scan collected. It was not reproduced live.</p><p><b>Validated</b> (0) · The report includes the recorded exchange that shows it.</p><p><b>Validation owed</b> (0) · A lead without evidence so far. Confirm it before you rely on it.</p></details>
-    <output id="shown" class="js"></output><button id="reset" class="link js" hidden>Clear filters</button></div><div class="jobs" data-storage-key="adhammer:-1467329501:73620"><article class="job" data-level="Critical" data-state="Observed" data-index="PrivilegedAccounts Follow the finding evidence and find out why each right was granted: directory-sync and Exchange accounts can hold rights on the domain object on purpose, and removing them stops the sync or the mail system. DCSync needs &#39;Replicating Directory Changes&#39; as well as &#39;Replicating Directory Changes All&#39;, so check both. Save a copy of the current ACL, then remove only the ACEs that nobody needs. Treat every account that must keep the right as Tier-0. observed Direct control path to Tier-0 detected ADP-17 ADP-03 T1003.006 T1078 domain-dominance">
+    <output id="shown" class="js"></output><button id="reset" class="link js" hidden>Clear filters</button></div><div class="jobs" data-storage-key="adhammer:1408560768:73620"><article class="job" data-level="Critical" data-state="Observed" data-index="PrivilegedAccounts Follow the finding evidence and find out why each right was granted: directory-sync and Exchange accounts can hold rights on the domain object on purpose, and removing them stops the sync or the mail system. DCSync needs &#39;Replicating Directory Changes&#39; as well as &#39;Replicating Directory Changes All&#39;, so check both. Save a copy of the current ACL, then remove only the ACEs that nobody needs. Treat every account that must keep the right as Tier-0. observed Direct control path to Tier-0 detected ADP-17 ADP-03 T1003.006 T1078 domain-dominance">
     <label class="tick"><input type="checkbox" aria-label="Done · Limit who can control Tier-0 or replicate AD"></label>
     <details><summary><span class="jobtitle">Limit who can control Tier-0 or replicate AD</span><span class="severity s0"><i aria-hidden="true"></i>Critical</span>
     <span class="who">3 paths</span><span class="state state-observed">Observed</span></summary>
@@ -735,33 +773,97 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="why"><h4>Why it matters</h4><p>Any compromised principal in the listed path can write the ACL, gain DCSync/GenericAll on Tier-0, extract the krbtgt hash, and forge a golden ticket. Cost=1 means one dangerous action away, not one hop of pivoting.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Direct control path to Tier-0 detected</b></p>
     <p>Control-path graph found principals one dangerous ACL edge away from domain or forest administrators or the domain head (DCSync-capable). Directory-sync and Exchange accounts can hold such a right by design: review them before you change anything, and protect them like Tier-0 accounts.</p><ul class="items"><li><code>ControlGraph path IT-Ops → Domain Admins (cost 0)</code><code>IT-Ops =[MemberOf]=&gt; Domain Admins</code></li><li><code>ControlGraph path Helpdesk → Domain Admins (cost 1)</code><code>Helpdesk =[AddMember]=&gt; IT-Ops; IT-Ops =[MemberOf]=&gt; Domain Admins</code></li><li><code>ControlGraph path alice → Domain Admins (cost 1)</code><code>alice =[MemberOf]=&gt; Helpdesk; Helpdesk =[AddMember]=&gt; IT-Ops; IT-Ops =[MemberOf]=&gt; Domain Admins</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only P-DcsyncPath --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 111
+By severity: Critical=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [CRIT] Direct control path to Tier-0 detected - IT-Ops → [MemberOf] → Domain Admins (cost 0)
+         status: Observed
+         impact: Any compromised principal in the listed path can write the ACL, gain DCSync/GenericAll on Tier-0, extract the krbtgt hash, and forge a golden ticket. Cost=1 me…
+         proof : ControlGraph path IT-Ops → Domain Admins (cost 0) = IT-Ops =[MemberOf]=&gt; Domain Admins
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> memberOf lists Domain Admins, or primaryGroupID is 512.</p><p><b>After the fix</b> memberOf does not list Domain Admins, and primaryGroupID is not 512.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>IT-Ops → [MemberOf] → Domain Admins (cost 0)</li><li>Helpdesk → [AddMember] → IT-Ops → [MemberOf] → Domain Admins (cost 1)</li><li>alice → [MemberOf] → Helpdesk → [AddMember] → IT-Ops → [MemberOf] → Domain Admins (cost 1)</li></ul></div></div></div><div class="meta"><code>P-DcsyncPath</code><span>MITRE · T1003.006 DCSync, T1078 Valid Accounts</span><span>Privileged Accounts</span><span>Weight bonus 24</span><span>ADP-17, ADP-03 · T1003.006, T1078 · domain-dominance</span>
     <a href="#fix-1">Link to this fix</a></div></details></article><article class="job" data-level="Critical" data-state="Observed" data-index="PrivilegedAccounts Prepare a gMSA or a dedicated low-privilege account. In one maintenance window, switch the service to it and move the SPN there from the privileged account, then test Kerberos logons. Until then, set a random password of at least 25 characters and update the service at the same time. observed Privileged accounts are Kerberoastable (SPN + adminCount=1) ADP-05 ADP-22 T1558.003 privilege-escalation">
     <label class="tick"><input type="checkbox" aria-label="Done · Move the service off the admin account"></label>
     <details><summary><span class="jobtitle">Move the service off the admin account</span><span class="severity s0"><i aria-hidden="true"></i>Critical</span>
     <span class="who">svc-backup</span><span class="state state-observed">Observed</span></summary>
     <div class="inside" id="fix-2"><div><h4>Steps</h4><ol><li>Prepare a gMSA or a dedicated low-privilege account.</li><li>In one maintenance window, switch the service to it and move the SPN there from the privileged account, then test Kerberos logons.</li><li>Until then, set a random password of at least 25 characters and update the service at the same time.</li></ol>
-    <div class="why"><h4>Why it matters</h4><p>Any domain user requests a TGS for the account, cracks the encrypted portion offline, recovers the admin&#39;s plaintext password. Direct tier-0 compromise — the account is already privileged, so no further privesc is needed.</p></div>
+    <div class="why"><h4>Why it matters</h4><p>Any domain user requests a TGS for the account, cracks the encrypted portion offline, recovers the admin&#39;s plaintext password. Direct tier-0 compromise — the account is already privileged, so no further privesc is needed.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Privileged accounts are Kerberoastable (SPN + adminCount=1)</b></p>
     <p>Accounts holding an SPN can have a TGS requested by any authenticated user and cracked offline; these are also privileged.</p><ul class="items"><li><code>LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:servicePrincipalName + adminCount</code><code>adminCount=1; SPN: backupsvc/srv-file01.corp.local</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only P-KerberoastAdmin --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 90
+By severity: Critical=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [CRIT] Privileged accounts are Kerberoastable (SPN + adminCount=1) - CN=svc-backup,OU=Service Accounts,DC=corp,DC=local
+         status: Observed
+         impact: Any domain user requests a TGS for the account, cracks the encrypted portion offline, recovers the admin&#x27;s plaintext password. Direct tier-0 compromise — the a…
+         proof : LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:ser… = adminCount=1; SPN: backupsvc/srv-file01.corp.local
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> adminCount is 1 and servicePrincipalName has a value.</p><p><b>After the fix</b> servicePrincipalName is empty: nobody can request a service ticket for this account.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=svc-backup,OU=Service Accounts,DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>P-KerberoastAdmin</code><span>MITRE · T1558.003 Kerberoasting</span><span>Privileged Accounts</span><span>Weight bonus 10</span><span>ADP-05, ADP-22 · T1558.003 · privilege-escalation</span>
     <a href="#fix-2">Link to this fix</a></div></details></article><article class="job" data-level="Critical" data-state="Observed" data-index="PrivilegedAccounts Find out which services on each host rely on delegation, and to which back ends. Set up constrained delegation or RBCD for exactly those services and test it, then clear TRUSTED_FOR_DELEGATION. Mark Tier-0 user accounts &#39;sensitive and cannot be delegated&#39;. observed Unconstrained delegation on non-DC principals ADP-04 ADP-15 T1558.002 domain-dominance">
     <label class="tick"><input type="checkbox" aria-label="Done · Replace unconstrained delegation"></label>
     <details><summary><span class="jobtitle">Replace unconstrained delegation</span><span class="severity s0"><i aria-hidden="true"></i>Critical</span>
     <span class="who">SRV-FILE01</span><span class="state state-observed">Observed</span></summary>
     <div class="inside" id="fix-3"><div><h4>Steps</h4><ol><li>Find out which services on each host rely on delegation, and to which back ends.</li><li>Set up constrained delegation or RBCD for exactly those services and test it, then clear TRUSTED_FOR_DELEGATION.</li><li>Mark Tier-0 user accounts &#39;sensitive and cannot be delegated&#39;.</li></ol>
-    <div class="why"><h4>Why it matters</h4><p>Attacker with control of this host coerces a DC to authenticate to it (via any RPC coercion vector), then extracts the DC&#39;s TGT from LSASS. That TGT does DCSync → krbtgt hash → golden ticket → indefinite domain persistence.</p></div>
+    <div class="why"><h4>Why it matters</h4><p>Attacker with control of this host coerces a DC to authenticate to it (via any RPC coercion vector), then extracts the DC&#39;s TGT from LSASS. That TGT does DCSync → krbtgt hash → golden ticket → indefinite domain persistence.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Unconstrained delegation on non-DC principals</b></p>
     <p>TRUSTED_FOR_DELEGATION lets the host cache TGTs of any user that authenticates to it — coercible into DC compromise.</p><ul class="items"><li><code>LDAP CN=SRV-FILE01,OU=Servers,DC=corp,DC=local:userAccountControl</code><code>0x00081000 (TRUSTED_FOR_DELEGATION 0x80000 set)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only P-UnconstrainedDelegation --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 90
+By severity: Critical=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [CRIT] Unconstrained delegation on non-DC principals - CN=SRV-FILE01,OU=Servers,DC=corp,DC=local
+         status: Observed
+         impact: Attacker with control of this host coerces a DC to authenticate to it (via any RPC coercion vector), then extracts the DC&#x27;s TGT from LSASS. That TGT does DCSyn…
+         proof : LDAP CN=SRV-FILE01,OU=Servers,DC=corp,DC=local:userAccountC… = 0x00081000 (TRUSTED_FOR_DELEGATION 0x80000 set)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> TRUSTED_FOR_DELEGATION is True.</p><p><b>After the fix</b> TRUSTED_FOR_DELEGATION is False.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=SRV-FILE01,OU=Servers,DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>P-UnconstrainedDelegation</code><span>MITRE · T1558.002 Silver Ticket</span><span>Privileged Accounts</span><span>Weight bonus 10</span><span>ADP-04, ADP-15 · T1558.002 · domain-dominance</span>
     <a href="#fix-3">Link to this fix</a></div></details></article><article class="job" data-level="High" data-state="Observed" data-index="PrivilegedAccounts Check whether an application needs this setting (usually an old non-Windows Kerberos client). Where none does, clear &#39;Do not require Kerberos preauthentication&#39; (DONT_REQ_PREAUTH). If an account must keep it, give it a long random password and few rights, and alert on Event ID 4768 with pre-authentication type 0. observed Accounts do not require Kerberos pre-authentication ADP-05 T1558.004 initial-access">
     <label class="tick"><input type="checkbox" aria-label="Done · Require Kerberos pre-authentication"></label>
     <details><summary><span class="jobtitle">Require Kerberos pre-authentication</span><span class="severity s1"><i aria-hidden="true"></i>High</span>
     <span class="who">scan-kiosk</span><span class="state state-observed">Observed</span></summary>
     <div class="inside" id="fix-4"><div><h4>Steps</h4><ol><li>Check whether an application needs this setting (usually an old non-Windows Kerberos client).</li><li>Where none does, clear &#39;Do not require Kerberos preauthentication&#39; (DONT_REQ_PREAUTH).</li><li>If an account must keep it, give it a long random password and few rights, and alert on Event ID 4768 with pre-authentication type 0.</li></ol>
-    <div class="why"><h4>Why it matters</h4><p>An unauthenticated attacker requests an AS-REP for the account, cracks the encrypted timestamp offline, and logs in as the user. Common initial foothold — with weak passwords this is minutes; combined with any downstream privesc it becomes domain compromise.</p></div>
+    <div class="why"><h4>Why it matters</h4><p>An unauthenticated attacker requests an AS-REP for the account, cracks the encrypted timestamp offline, and logs in as the user. Common initial foothold — with weak passwords this is minutes; combined with any downstream privesc it becomes domain compromise.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Accounts do not require Kerberos pre-authentication</b></p>
     <p>DONT_REQ_PREAUTH set: an unauthenticated attacker can request an AS-REP and crack it offline.</p><ul class="items"><li><code>LDAP CN=scan-kiosk,OU=Staff,DC=corp,DC=local:userAccountControl</code><code>0x00400200 (DONT_REQ_PREAUTH 0x400000 set)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only P-AsrepRoast --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 53
+By severity: High=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [HIGH] Accounts do not require Kerberos pre-authentication - CN=scan-kiosk,OU=Staff,DC=corp,DC=local
+         status: Observed
+         impact: An unauthenticated attacker requests an AS-REP for the account, cracks the encrypted timestamp offline, and logs in as the user. Common initial foothold — with…
+         proof : LDAP CN=scan-kiosk,OU=Staff,DC=corp,DC=local:userAccountCon… = 0x00400200 (DONT_REQ_PREAUTH 0x400000 set)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> DONT_REQ_PREAUTH is True.</p><p><b>After the fix</b> DONT_REQ_PREAUTH is False.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=scan-kiosk,OU=Staff,DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>P-AsrepRoast</code><span>MITRE · T1558.004 AS-REP Roasting</span><span>Privileged Accounts</span><span>Weight bonus 5</span><span>ADP-05 · T1558.004 · initial-access</span>
     <a href="#fix-4">Link to this fix</a></div></details></article><article class="job" data-level="High" data-state="Observed" data-index="PrivilegedAccounts For each member, find out what uses the membership: backup jobs, print servers and DNS administration often depend on it. Give those uses a narrower delegated right and test them, then remove the member. Keep Schema Admins empty between planned schema changes. observed Populated sensitive / Tier-0-equivalent groups ADP-23 T1078 privilege-escalation">
     <label class="tick"><input type="checkbox" aria-label="Done · Cut sensitive groups down to who needs them"></label>
@@ -771,6 +873,22 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="why"><h4>Why it matters</h4><p>Members of these groups (Backup Operators, Server Operators, Print Operators, Account Operators, DnsAdmins, etc.) can escalate to Domain Admin via well-documented paths (SeBackupPrivilege dumps SAM, DnsAdmin ServerLevelPluginDll, etc.). Any account here should be treated as Tier-0.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Populated sensitive / Tier-0-equivalent groups</b></p>
     <p>Members of Account/Backup/Print/Server Operators and DnsAdmins can escalate to Domain Admin; Schema Admins should be empty outside schema changes.</p><ul class="items"><li><code>LDAP CN=Backup Operators,CN=Builtin,DC=corp,DC=local:member</code><code>Backup Operators: 1 member(s), e.g. CN=svc-backup,OU=Service Accounts,DC=corp,DC=local</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only P-SensitiveGroups --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 53
+By severity: High=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [HIGH] Populated sensitive / Tier-0-equivalent groups - Backup Operators (1 members)
+         status: Observed
+         impact: Members of these groups (Backup Operators, Server Operators, Print Operators, Account Operators, DnsAdmins, etc.) can escalate to Domain Admin via well-documen…
+         proof : LDAP CN=Backup Operators,CN=Builtin,DC=corp,DC=local:member = Backup Operators: 1 member(s), e.g. CN=svc-backup,OU=Service Accounts,DC=corp,DC=local
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> The group&#39;s members are listed.</p><p><b>After the fix</b> Only members you expect are left. The audit reports this group until it is empty.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>Backup Operators (1 members)</li></ul></div></div></div><div class="meta"><code>P-SensitiveGroups</code><span>MITRE · T1078 Valid Accounts</span><span>Privileged Accounts</span><span>Weight bonus 5</span><span>ADP-23 · T1078 · privilege-escalation</span>
     <a href="#fix-5">Link to this fix</a></div></details></article><article class="job" data-level="High" data-state="Observed" data-index="StaleObjects List what each system does and plan its replacement. Until then, isolate it in its own network segment, use Extended Security Updates where they are offered, and never log on to it with privileged accounts. The check goes by OS name (2000, XP, 2003, Vista, 2008, 7, 2012): systems that receive extended updates also appear, and Windows 8 and 8.1 do not. observed Unsupported / end-of-life operating systems in the domain ADP-26 T1078 lateral-movement">
     <label class="tick"><input type="checkbox" aria-label="Done · Replace systems without security updates"></label>
@@ -780,15 +898,47 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="why"><h4>Why it matters</h4><p>EoL OSes miss every security patch since their EoL date. Local privilege escalation via known unpatched CVEs, protocol downgrade (SMBv1, RC4-only), and no support for modern Kerberos/RPC hardening.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Unsupported / end-of-life operating systems in the domain</b></p>
     <p>EOL Windows versions receive no security patches and often force weak protocols (NTLMv1, SMBv1).</p><ul class="items"><li><code>LDAP CN=SRV-SQL01,OU=Servers,DC=corp,DC=local:operatingSystem</code><code>&quot;Windows Server 2012 R2 Standard&quot; (end-of-life / unsupported)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only S-UnsupportedOs --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 17
+By severity: High=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [HIGH] Unsupported / end-of-life operating systems in the domain - CN=SRV-SQL01,OU=Servers,DC=corp,DC=local [Windows Server 2012 R2 Standard]
+         status: Observed
+         impact: EoL OSes miss every security patch since their EoL date. Local privilege escalation via known unpatched CVEs, protocol downgrade (SMBv1, RC4-only), and no supp…
+         proof : LDAP CN=SRV-SQL01,OU=Servers,DC=corp,DC=local:operatingSyst… = &quot;Windows Server 2012 R2 Standard&quot; (end-of-life / unsupported)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> operatingSystem names a version without support.</p><p><b>After the fix</b> operatingSystem names a supported version, or the object is gone.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=SRV-SQL01,OU=Servers,DC=corp,DC=local [Windows Server 2012 R2 Standard]</li></ul></div></div></div><div class="meta"><code>S-UnsupportedOs</code><span>MITRE · T1078 Valid Accounts</span><span>Stale Objects</span><span>Weight bonus 3</span><span>ADP-26 · T1078 · lateral-movement</span>
     <a href="#fix-6">Link to this fix</a></div></details></article><article class="job" data-level="High" data-state="Observed" data-index="Anomalies Check that replication is healthy on every DC. Reset the krbtgt password once, wait until the change has replicated and at least 10 hours have passed (longer if the maximum ticket lifetime is longer), then reset it a second time. Two fast resets make valid tickets fail across the domain. Repeat on a schedule, for example every 180 days. observed krbtgt password not rotated in ~420 days ADP-28 ADP-20 T1558.001 persistence">
     <label class="tick"><input type="checkbox" aria-label="Done · Reset the krbtgt password in two stages"></label>
     <details><summary><span class="jobtitle">Reset the krbtgt password in two stages</span><span class="severity s1"><i aria-hidden="true"></i>High</span>
     <span class="who">krbtgt</span><span class="state state-observed">Observed</span></summary>
     <div class="inside" id="fix-7"><div><h4>Steps</h4><ol><li>Check that replication is healthy on every DC.</li><li>Reset the krbtgt password once, wait until the change has replicated and at least 10 hours have passed (longer if the maximum ticket lifetime is longer), then reset it a second time.<p class="note">Two fast resets make valid tickets fail across the domain.</p></li><li>Repeat on a schedule, for example every 180 days.</li></ol>
-    <div class="why"><h4>Why it matters</h4><p>The krbtgt hash signs every Kerberos TGT. If an attacker recovered it more than one rotation ago (via DCSync or NTDS dump), all TGTs they forge remain valid: golden-ticket persistence that survives password resets.</p></div>
+    <div class="why"><h4>Why it matters</h4><p>The krbtgt hash signs every Kerberos TGT. If an attacker recovered it more than one rotation ago (via DCSync or NTDS dump), all TGTs they forge remain valid: golden-ticket persistence that survives password resets.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>krbtgt password not rotated in ~420 days</b></p>
-    <p>A stale krbtgt key means any previously forged Golden Ticket remains valid; rotation invalidates them.</p><ul class="items"><li><code>LDAP CN=krbtgt,CN=Users,DC=corp,DC=local:pwdLastSet</code><code>pwdLastSet=134063424000000000 FILETIME (~420 days ago, ≥180)</code></li></ul>
+    <p>A stale krbtgt key means any previously forged Golden Ticket remains valid; rotation invalidates them.</p><ul class="items"><li><code>LDAP CN=krbtgt,CN=Users,DC=corp,DC=local:pwdLastSet</code><code>pwdLastSet=134066016000000000 FILETIME (~420 days ago, ≥180)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only A-KrbtgtAge --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 30
+By severity: High=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [HIGH] krbtgt password not rotated in ~420 days - CN=krbtgt,CN=Users,DC=corp,DC=local
+         status: Observed
+         impact: The krbtgt hash signs every Kerberos TGT. If an attacker recovered it more than one rotation ago (via DCSync or NTDS dump), all TGTs they forge remain valid: g…
+         proof : LDAP CN=krbtgt,CN=Users,DC=corp,DC=local:pwdLastSet = pwdLastSet=134066016000000000 FILETIME (~420 days ago, ≥180)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> pwdLastSet is at least 180 days old.</p><p><b>After the fix</b> pwdLastSet is the day of your second reset.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=krbtgt,CN=Users,DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>A-KrbtgtAge</code><span>MITRE · T1558.001 Golden Ticket</span><span>Anomalies</span><span>ADP-28, ADP-20 · T1558.001 · persistence</span>
     <a href="#fix-7">Link to this fix</a></div></details></article><article class="job" data-level="Medium" data-state="Observed" data-index="PrivilegedAccounts Check that no service relies on delegating these accounts, then set &#39;Account is sensitive and cannot be delegated&#39; (NOT_DELEGATED, 0x100000) on Tier-0 user accounts. Protected Users also blocks delegation, but it changes more than that: pilot it first. observed Privileged accounts are delegatable (missing &#39;sensitive, cannot be delegated&#39;) ADP-04 ADP-22 T1078 privilege-escalation">
     <label class="tick"><input type="checkbox" aria-label="Done · Block delegation of admin accounts"></label>
@@ -798,15 +948,47 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="why"><h4>Why it matters</h4><p>Attacker coerces the admin to authenticate to a delegation-enabled host, captures the TGT, and replays it — Tier-0 access without the password.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Privileged accounts are delegatable (missing &#39;sensitive, cannot be delegated&#39;)</b></p>
     <p>The account&#39;s TGT can be delegated. An unconstrained-delegation host that the account authenticates to caches its TGT; a constrained/RBCD path can impersonate it.</p><ul class="items"><li><code>LDAP CN=Administrator,CN=Users,DC=corp,DC=local:userAccountControl</code><code>0x00010200 (adminCount=1; NOT_DELEGATED 0x100000 clear)</code></li><li><code>LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:userAccountControl</code><code>0x00010200 (adminCount=1; NOT_DELEGATED 0x100000 clear)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only P-AdminDelegatable --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 32
+By severity: Medium=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [MED ] Privileged accounts are delegatable (missing &#x27;sensitive, cannot be delegated&#x27;) - CN=Administrator,CN=Users,DC=corp,DC=local
+         status: Observed
+         impact: Attacker coerces the admin to authenticate to a delegation-enabled host, captures the TGT, and replays it — Tier-0 access without the password.
+         proof : LDAP CN=Administrator,CN=Users,DC=corp,DC=local:userAccount… = 0x00010200 (adminCount=1; NOT_DELEGATED 0x100000 clear)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> adminCount is 1 and NOT_DELEGATED is False.</p><p><b>After the fix</b> NOT_DELEGATED is True.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=Administrator,CN=Users,DC=corp,DC=local</li><li>CN=svc-backup,OU=Service Accounts,DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>P-AdminDelegatable</code><span>MITRE · T1078 Valid Accounts</span><span>Privileged Accounts</span><span>Weight bonus 6</span><span>ADP-04, ADP-22 · T1078 · privilege-escalation</span>
     <a href="#fix-8">Link to this fix</a></div></details></article><article class="job" data-level="Medium" data-state="Observed" data-index="PrivilegedAccounts Move services to gMSAs where they support it. Otherwise set a random password of at least 25 characters and update the service in the same change window. Limit the account to AES only after that reset, and only if the service supports AES. Remove SPNs that no service uses. observed Kerberoastable service accounts (user + SPN) ADP-05 T1558.003 privilege-escalation">
     <label class="tick"><input type="checkbox" aria-label="Done · Use gMSAs or long random service passwords"></label>
     <details><summary><span class="jobtitle">Use gMSAs or long random service passwords</span><span class="severity s2"><i aria-hidden="true"></i>Medium</span>
     <span class="who">2 objects</span><span class="state state-observed">Observed</span></summary>
     <div class="inside" id="fix-9"><div><h4>Steps</h4><ol><li>Move services to gMSAs where they support it.</li><li>Otherwise set a random password of at least 25 characters and update the service in the same change window.</li><li>Limit the account to AES only after that reset, and only if the service supports AES.</li><li>Remove SPNs that no service uses.</li></ol>
-    <div class="why"><h4>Why it matters</h4><p>Attacker Kerberoasts the account, cracks a weak password offline in minutes-to-hours, and logs in as the service account — often a foothold for further privilege escalation.</p></div>
+    <div class="why"><h4>Why it matters</h4><p>Attacker Kerberoasts the account, cracks a weak password offline in minutes-to-hours, and logs in as the service account — often a foothold for further privilege escalation.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Kerberoastable service accounts (user + SPN)</b></p>
     <p>Any authenticated user can request a TGS for these SPN-holding accounts and crack the encrypted portion offline to recover the account&#39;s password.</p><ul class="items"><li><code>LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:servicePrincipalName</code><code>backupsvc/srv-file01.corp.local</code></li><li><code>LDAP CN=svc-sql,OU=Service Accounts,DC=corp,DC=local:servicePrincipalName</code><code>MSSQLSvc/srv-sql01.corp.local:1433, MSSQLSvc/srv-sql01.corp.local</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only P-KerberoastableUser --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 29
+By severity: Medium=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [MED ] Kerberoastable service accounts (user + SPN) - CN=svc-backup,OU=Service Accounts,DC=corp,DC=local
+         status: Observed
+         impact: Attacker Kerberoasts the account, cracks a weak password offline in minutes-to-hours, and logs in as the service account — often a foothold for further privile…
+         proof : LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:ser… = backupsvc/srv-file01.corp.local
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> servicePrincipalName has a value.</p><p><b>After the fix</b> servicePrincipalName is empty. An account that must keep its SPN stays in the audit.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=svc-backup,OU=Service Accounts,DC=corp,DC=local</li><li>CN=svc-sql,OU=Service Accounts,DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>P-KerberoastableUser</code><span>MITRE · T1558.003 Kerberoasting</span><span>Privileged Accounts</span><span>Weight bonus 4</span><span>ADP-05 · T1558.003 · privilege-escalation</span>
     <a href="#fix-9">Link to this fix</a></div></details></article><article class="job" data-level="Medium" data-state="Observed" data-index="Anomalies Find out whether a service or task uses the account, and move services to gMSAs. Change the password and update whatever uses it first, then clear DONT_EXPIRE_PASSWORD. In the other order, a password older than the maximum age expires at once and can stop a service. observed 2 privileged accounts with non-expiring passwords ADP-07 ADP-22 T1078 persistence">
     <label class="tick"><input type="checkbox" aria-label="Done · Restore password expiry for privileged accounts"></label>
@@ -816,6 +998,22 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="why"><h4>Why it matters</h4><p>The password never rotates, so once cracked or captured (Kerberoast, NTDS dump, historical breach) it remains valid indefinitely. Privileged accounts are the highest-value targets; DONT_EXPIRE_PASSWORD on any is a persistence gift.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>2 privileged accounts with non-expiring passwords</b></p>
     <p>A privileged account with DONT_EXPIRE_PASSWORD keeps the same credential indefinitely — ideal for offline cracking, reuse, and breach persistence.</p><ul class="items"><li><code>LDAP CN=Administrator,CN=Users,DC=corp,DC=local:userAccountControl+adminCount</code><code>uac=0x00010200 (DONT_EXPIRE_PASSWORD 0x10000 set), adminCount=1</code></li><li><code>LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:userAccountControl+adminCount</code><code>uac=0x00010200 (DONT_EXPIRE_PASSWORD 0x10000 set), adminCount=1</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only A-PrivPwdNeverExpires --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 19
+By severity: Medium=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [MED ] 2 privileged accounts with non-expiring passwords - CN=Administrator,CN=Users,DC=corp,DC=local
+         status: Observed
+         impact: The password never rotates, so once cracked or captured (Kerberoast, NTDS dump, historical breach) it remains valid indefinitely. Privileged accounts are the h…
+         proof : LDAP CN=Administrator,CN=Users,DC=corp,DC=local:userAccount… = uac=0x00010200 (DONT_EXPIRE_PASSWORD 0x10000 set), adminCount=1
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> adminCount is 1 and DONT_EXPIRE_PASSWORD is True.</p><p><b>After the fix</b> DONT_EXPIRE_PASSWORD is False.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=Administrator,CN=Users,DC=corp,DC=local</li><li>CN=svc-backup,OU=Service Accounts,DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>A-PrivPwdNeverExpires</code><span>MITRE · T1078 Valid Accounts</span><span>Anomalies</span><span>Weight bonus 4</span><span>ADP-07, ADP-22 · T1078 · persistence</span>
     <a href="#fix-10">Link to this fix</a></div></details></article><article class="job" data-level="Medium" data-state="Observed" data-index="Anomalies Give a specific group the right to create computer objects and test a domain join with it. Then set ms-DS-MachineAccountQuota to 0. observed ms-DS-MachineAccountQuota = 10 (any user can join computers) ADP-14 ADP-04 T1078 privilege-escalation">
     <label class="tick"><input type="checkbox" aria-label="Done · Stop ordinary users from joining computers"></label>
@@ -825,6 +1023,22 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="why"><h4>Why it matters</h4><p>Any authenticated user can create up to that many computer objects, then abuse RBCD (msDS-AllowedToActOnBehalfOfOtherIdentity) via the newly-created machine account to impersonate any user against any service the machine controls, including Tier-0.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>ms-DS-MachineAccountQuota = 10 (any user can join computers)</b></p>
     <p>A non-zero quota lets any authenticated user create computer accounts — a prerequisite for RBCD and noPac (CVE-2021-42278 and CVE-2021-42287) style attacks.</p><ul class="items"><li><code>LDAP domain root:ms-DS-MachineAccountQuota</code><code>10 (&gt;0 ⇒ any authenticated user may join computers)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only A-MachineAccountQuota --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 15
+By severity: Medium=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [MED ] ms-DS-MachineAccountQuota = 10 (any user can join computers) - DC=corp,DC=local
+         status: Observed
+         impact: Any authenticated user can create up to that many computer objects, then abuse RBCD (msDS-AllowedToActOnBehalfOfOtherIdentity) via the newly-created machine ac…
+         proof : LDAP domain root:ms-DS-MachineAccountQuota = 10 (&gt;0 ⇒ any authenticated user may join computers)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> ms-DS-MachineAccountQuota is above 0.</p><p><b>After the fix</b> ms-DS-MachineAccountQuota is 0.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>A-MachineAccountQuota</code><span>MITRE · T1078 Valid Accounts</span><span>Anomalies</span><span>ADP-14, ADP-04 · T1078 · privilege-escalation</span>
     <a href="#fix-11">Link to this fix</a></div></details></article><article class="job" data-level="Medium" data-state="Observed" data-index="Anomalies Check that the service supports AES. In one maintenance window, reset the account password so that AES keys exist, and update the service and any keytab with it. Then set msDS-SupportedEncryptionTypes to 0x18 (AES128 + AES256), and watch Event ID 4769 for RC4 tickets and failures. observed Service accounts negotiate RC4 Kerberos encryption ADP-09 ADP-05 T1558.003 privilege-escalation">
     <label class="tick"><input type="checkbox" aria-label="Done · Move service accounts from RC4 to AES"></label>
@@ -834,6 +1048,22 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="why"><h4>Why it matters</h4><p>TGS tickets for these accounts are encrypted with RC4-HMAC (MD4 of NT hash). Kerberoasting cracks them ~10x faster than AES-encrypted tickets, and unpatched RC4 downgrade lets an attacker force RC4 for any account.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Service accounts negotiate RC4 Kerberos encryption</b></p>
     <p>RC4 (etype 23) TGS tickets crack far faster than AES; missing msDS-SupportedEncryptionTypes falls back to RC4.</p><ul class="items"><li><code>LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:msDS-SupportedEncryptionTypes</code><code>unset (falls back to RC4 etype 23)</code></li><li><code>LDAP CN=svc-sql,OU=Service Accounts,DC=corp,DC=local:msDS-SupportedEncryptionTypes</code><code>unset (falls back to RC4 etype 23)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only A-Rc4Kerberos --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 15
+By severity: Medium=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [MED ] Service accounts negotiate RC4 Kerberos encryption - CN=svc-backup,OU=Service Accounts,DC=corp,DC=local
+         status: Observed
+         impact: TGS tickets for these accounts are encrypted with RC4-HMAC (MD4 of NT hash). Kerberoasting cracks them ~10x faster than AES-encrypted tickets, and unpatched RC…
+         proof : LDAP CN=svc-backup,OU=Service Accounts,DC=corp,DC=local:msD… = unset (falls back to RC4 etype 23)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> AES allowed is False.</p><p><b>After the fix</b> AES allowed is True.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>CN=svc-backup,OU=Service Accounts,DC=corp,DC=local</li><li>CN=svc-sql,OU=Service Accounts,DC=corp,DC=local</li></ul></div></div></div><div class="meta"><code>A-Rc4Kerberos</code><span>MITRE · T1558.003 Kerberoasting</span><span>Anomalies</span><span>ADP-09, ADP-05 · T1558.003 · privilege-escalation</span>
     <a href="#fix-12">Link to this fix</a></div></details></article><article class="job" data-level="Low" data-state="Observed" data-index="Anomalies Pilot with one or two admin accounts, and reset old passwords first so that AES keys exist. Then add the other human Tier-0 accounts. Never add service or computer accounts, and keep one tested break-glass account outside. Needs DFL ≥ 2012 R2 for the DC-side protection. observed Protected Users group is empty ADP-24 T1078 privilege-escalation">
     <label class="tick"><input type="checkbox" aria-label="Done · Add human admins to Protected Users"></label>
@@ -843,6 +1073,22 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="why"><h4>Why it matters</h4><p>Protected Users hardens membership against most credential-theft (no RC4 TGT, no unconstrained delegation, no NTLM). Empty = Tier-0 accounts remain vulnerable to Kerberoasting, PtH, and delegation abuse.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>Protected Users group is empty</b></p>
     <p>Privileged accounts are not placed in Protected Users, so they remain exposed to credential theft (no RC4, no delegation, forced short TGT lifetime).</p><ul class="items"><li><code>LDAP CN=Protected Users,CN=Users,DC=corp,DC=local:member</code><code>member=&lt;empty&gt; (Protected Users, RID 525, has 0 members)</code></li><li><code>LDAP CN=Domain Admins,CN=Users,DC=corp,DC=local:member</code><code>Domain Admins member count = 2 (Tier-0 accounts exist to protect)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only A-ProtectedUsers --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 5
+By severity: Low=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [LOW ] Protected Users group is empty - Protected Users (0 members)
+         status: Observed
+         impact: Protected Users hardens membership against most credential-theft (no RC4 TGT, no unconstrained delegation, no NTLM). Empty = Tier-0 accounts remain vulnerable …
+         proof : LDAP CN=Protected Users,CN=Users,DC=corp,DC=local:member = member=&lt;empty&gt; (Protected Users, RID 525, has 0 members)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> Nothing is printed: the group is empty.</p><p><b>After the fix</b> Your administrator accounts are listed.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>Protected Users (0 members)</li></ul></div></div></div><div class="meta"><code>A-ProtectedUsers</code><span>MITRE · T1078 Valid Accounts</span><span>Anomalies</span><span>ADP-24 · T1078 · privilege-escalation</span>
     <a href="#fix-13">Link to this fix</a></div></details></article><article class="job" data-level="Low" data-state="Observed" data-index="StaleObjects Computer and disabled accounts are counted here too: handle computers as described for S-StaleComputers. For people and services, ask the owner or manager first: some work rarely or are on long leave, and lastLogonTimestamp can be up to 14 days behind. Disable the account, wait (for example 30 days), then delete it. Never delete built-in accounts such as krbtgt or Guest. observed 1 accounts inactive &gt; 180 days ADP-26 T1078 initial-access">
     <label class="tick"><input type="checkbox" aria-label="Done · Retire inactive accounts no longer needed"></label>
@@ -851,7 +1097,23 @@ td { font: 14px/1.5 Consolas, monospace }
     <div class="inside" id="fix-14"><div><h4>Steps</h4><p class="note">Computer and disabled accounts are counted here too: handle computers as described for S-StaleComputers.</p><ol><li>For people and services, ask the owner or manager first: some work rarely or are on long leave, and lastLogonTimestamp can be up to 14 days behind.</li><li>Disable the account, wait (for example 30 days), then delete it.<p class="note">Never delete built-in accounts such as krbtgt or Guest.</p></li></ol>
     <div class="why"><h4>Why it matters</h4><p>Stale accounts with valid credentials are the easiest lateral-movement path. They&#39;re rarely monitored, their passwords are old (crackable), and they may hold group memberships whose relevance the owners have forgotten.</p></div></div>
     <div class="proof"><h4>What was seen</h4><p><b>1 accounts inactive &gt; 180 days</b></p>
-    <p>Dormant accounts expand the attack surface and are prime targets for password spray / takeover.</p><ul class="items"><li><code>LDAP CN=frank,OU=Staff,DC=corp,DC=local:lastLogonTimestamp</code><code>134199072000000000 (263d ago, &gt; 180d inactivity threshold)</code></li></ul>
+    <p>Dormant accounts expand the attack surface and are prime targets for password spray / takeover.</p><ul class="items"><li><code>LDAP CN=frank,OU=Staff,DC=corp,DC=local:lastLogonTimestamp</code><code>134201664000000000 (263d ago, &gt; 180d inactivity threshold)</code></li></ul>
+    <div class="try"><h4>Check it yourself</h4><p>Runs the same read-only check again and changes nothing. Needs a domain user who can read AD.</p><div class="cmd"><pre>adhammer scan --url ldaps://&lt;dc&gt;:636 --user &lt;user&gt; --only S-Inactive --format txt</pre><button type="button" class="copy js">Copy</button></div><div class="printed"><h5>Output</h5><pre>ADhammer summary — DC=corp,DC=local (2026-12-28)
+Total findings: 1 — risk score 3
+By severity: Low=1
+By evidence status: Observed=1
+Coverage: 1 checks run, 1 tripped, 0 clean
+Chains: 0 present
+
+Top 1 findings
+  [LOW ] 1 accounts inactive &gt; 180 days - 1 user objects
+         status: Observed
+         impact: Stale accounts with valid credentials are the easiest lateral-movement path. They&#x27;re rarely monitored, their passwords are old (crackable), and they may hold g…
+         proof : LDAP CN=frank,OU=Staff,DC=corp,DC=local:lastLogonTimestamp = 134201664000000000 (263d ago, &gt; 180d inactivity threshold)
+
+See report.md / report.html for full detail.
+</pre><small>Printed by ADhammer on this sample's invented data, not on a real domain controller.</small></div>
+    <p><b>Now</b> The last logon is older than the limit shown under What was seen.</p><p><b>After the fix</b> The account is deleted and the command says that it cannot find it. A disabled account stays in the audit.</p></div>
     <h4>Affected objects</h4><div class="objects"><ul class="items"><li>1 user objects</li></ul></div></div></div><div class="meta"><code>S-Inactive</code><span>MITRE · T1078 Valid Accounts</span><span>Stale Objects</span><span>ADP-26 · T1078 · initial-access</span>
     <a href="#fix-14">Link to this fix</a></div></details></article></div></section><section id="checks"><div class="sectionhead"><h2>Checks</h2><b>14 open · 47 closed</b></div><p>Open gates lead to fixes. Select a closed gate to see what it checks. “Found nothing” is not an all-clear.</p><div class="wall"><div class="bank"><div><h3>Privileged accounts</h3>
         <span class="muted">7 of 27 open</span></div>

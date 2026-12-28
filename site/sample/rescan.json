@@ -1,5 +1,5 @@
 {
-  "public_note": "Public sample · validation commands removed · forest administrator group labeled by RID. The long notes of the check coverage are left out; the guide explains every check.",
+  "public_note": "Public sample. Made with ADhammer 1.8.0 plus the \"Check it yourself\" section, which arrives in 1.8.1. Each finding shows ADhammer's own read-only command (adhammer scan --only ...) and what it prints on this invented data. Commands that act on a domain, the build hash and the report fingerprint are removed; the forest administrator group is labeled by RID. The long notes of the check coverage are left out; the guide explains every check.",
   "tool": "adhammer 1.8.0",
   "schema_version": 1,
   "domain": "DC=corp,DC=local",
@@ -136,7 +136,7 @@
       "evidence": [
         {
           "source": "LDAP CN=krbtgt,CN=Users,DC=corp,DC=local:pwdLastSet",
-          "value": "pwdLastSet=134063424000000000 FILETIME (~420 days ago, ≥180)"
+          "value": "pwdLastSet=134066016000000000 FILETIME (~420 days ago, ≥180)"
         }
       ],
       "impact": "The krbtgt hash signs every Kerberos TGT. If an attacker recovered it more than one rotation ago (via DCSync or NTDS dump), all TGTs they forge remain valid: golden-ticket persistence that survives password resets.",
@@ -342,7 +342,7 @@
       "evidence": [
         {
           "source": "LDAP CN=frank,OU=Staff,DC=corp,DC=local:lastLogonTimestamp",
-          "value": "134199072000000000 (263d ago, > 180d inactivity threshold)"
+          "value": "134201664000000000 (263d ago, > 180d inactivity threshold)"
         }
       ],
       "impact": "Stale accounts with valid credentials are the easiest lateral-movement path. They're rarely monitored, their passwords are old (crackable), and they may hold group memberships whose relevance the owners have forgotten.",
