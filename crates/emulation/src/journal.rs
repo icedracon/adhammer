@@ -12,6 +12,10 @@
 //! журнал") and the receipt a security review reads — one subsystem, one source
 //! of truth.
 
+use std::fs::{File, OpenOptions};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -103,6 +107,70 @@ fn compute_hash(
     h.update((body.len() as u64).to_le_bytes());
     h.update(body.as_bytes());
     Ok(hex::encode(h.finalize()))
+}
+
+/// Build a sealed, chained entry from a record and the current head. Shared by
+/// every [`Journal`] implementation so the chain format is defined once.
+fn build_entry(
+    seq: u64,
+    at_ms: u64,
+    prev_hash: &str,
+    record: JournalRecord,
+    signer: &dyn Signer,
+) -> Result<JournalEntry, EmulationError> {
+    let entry_hash = compute_hash(seq, at_ms, prev_hash, &record)?;
+    let seal = signer.seal(&entry_hash);
+    Ok(JournalEntry {
+        seq,
+        at_ms,
+        prev_hash: prev_hash.to_string(),
+        record,
+        entry_hash,
+        seal,
+    })
+}
+
+/// Re-walk `entries` and check every seq, link, content hash, and seal, then
+/// confirm the chain ends at `head`. Shared by every [`Journal`]
+/// implementation.
+fn verify_chain(
+    entries: &[JournalEntry],
+    head: &str,
+    signer: &dyn Signer,
+) -> Result<(), EmulationError> {
+    let mut prev = genesis_hash();
+    for (i, entry) in entries.iter().enumerate() {
+        let i = i as u64;
+        if entry.seq != i {
+            return Err(EmulationError::Journal(format!(
+                "entry {i}: seq is {}, expected {i}",
+                entry.seq
+            )));
+        }
+        if entry.prev_hash != prev {
+            return Err(EmulationError::Journal(format!(
+                "entry {i}: prev_hash does not match the chain"
+            )));
+        }
+        let recomputed = compute_hash(entry.seq, entry.at_ms, &entry.prev_hash, &entry.record)?;
+        if recomputed != entry.entry_hash {
+            return Err(EmulationError::Journal(format!(
+                "entry {i}: content hash does not match (tampered)"
+            )));
+        }
+        if signer.seal(&entry.entry_hash) != entry.seal {
+            return Err(EmulationError::Journal(format!(
+                "entry {i}: seal does not verify"
+            )));
+        }
+        prev = entry.entry_hash.clone();
+    }
+    if prev != head {
+        return Err(EmulationError::Journal(
+            "head hash does not match the last entry".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// A seal over an entry's chain hash. Lets a verifier prove entries were written
@@ -246,17 +314,8 @@ impl Journal for InMemoryJournal {
         at_ms: u64,
     ) -> Result<JournalEntry, EmulationError> {
         let seq = self.entries.len() as u64;
-        let entry_hash = compute_hash(seq, at_ms, &self.head, &record)?;
-        let seal = self.signer.seal(&entry_hash);
-        let entry = JournalEntry {
-            seq,
-            at_ms,
-            prev_hash: self.head.clone(),
-            record,
-            entry_hash: entry_hash.clone(),
-            seal,
-        };
-        self.head = entry_hash;
+        let entry = build_entry(seq, at_ms, &self.head, record, &*self.signer)?;
+        self.head = entry.entry_hash.clone();
         self.entries.push(entry.clone());
         Ok(entry)
     }
@@ -270,39 +329,132 @@ impl Journal for InMemoryJournal {
     }
 
     fn verify(&self) -> Result<(), EmulationError> {
-        let mut prev = genesis_hash();
-        for (i, entry) in self.entries.iter().enumerate() {
-            let i = i as u64;
-            if entry.seq != i {
-                return Err(EmulationError::Journal(format!(
-                    "entry {i}: seq is {}, expected {i}",
-                    entry.seq
-                )));
-            }
-            if entry.prev_hash != prev {
-                return Err(EmulationError::Journal(format!(
-                    "entry {i}: prev_hash does not match the chain"
-                )));
-            }
-            let recomputed = compute_hash(entry.seq, entry.at_ms, &entry.prev_hash, &entry.record)?;
-            if recomputed != entry.entry_hash {
-                return Err(EmulationError::Journal(format!(
-                    "entry {i}: content hash does not match (tampered)"
-                )));
-            }
-            if self.signer.seal(&entry.entry_hash) != entry.seal {
-                return Err(EmulationError::Journal(format!(
-                    "entry {i}: seal does not verify"
-                )));
-            }
-            prev = entry.entry_hash.clone();
+        verify_chain(&self.entries, &self.head, &*self.signer)
+    }
+}
+
+/// Durable, append-only journal backed by a JSON-lines file — one entry per
+/// line. This is the receipt an auditor actually holds: it survives the
+/// process, and [`FileJournal::open`] refuses to open a file whose chain does
+/// not verify (fail-closed), so a tampered log is caught at load, not ignored.
+///
+/// Each [`Journal::append`] writes one line and `sync_all`s it to disk before
+/// returning, so a crash cannot lose an acknowledged entry.
+pub struct FileJournal {
+    path: PathBuf,
+    entries: Vec<JournalEntry>,
+    head: String,
+    signer: Box<dyn Signer>,
+}
+
+impl FileJournal {
+    /// Open (or create) a journal at `path`, sealing with [`NoSigner`].
+    ///
+    /// # Errors
+    /// Returns [`EmulationError::Journal`] on an I/O error, a malformed line,
+    /// or a chain that fails verification.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, EmulationError> {
+        Self::open_with_signer(path, Box::new(NoSigner))
+    }
+
+    /// Open (or create) a journal at `path`, sealing every entry with `signer`.
+    /// On an existing file the chain is verified against `signer` before the
+    /// handle is returned.
+    ///
+    /// # Errors
+    /// Returns [`EmulationError::Journal`] on an I/O error, a malformed line,
+    /// or a chain that fails verification under `signer`.
+    pub fn open_with_signer(
+        path: impl AsRef<Path>,
+        signer: Box<dyn Signer>,
+    ) -> Result<Self, EmulationError> {
+        let path = path.as_ref().to_path_buf();
+        let entries = if path.exists() {
+            load_entries(&path)?
+        } else {
+            Vec::new()
+        };
+        let head = entries
+            .last()
+            .map_or_else(genesis_hash, |e| e.entry_hash.clone());
+        // Fail-closed: never hand back a handle to a log that does not verify.
+        verify_chain(&entries, &head, &*signer)?;
+        Ok(Self {
+            path,
+            entries,
+            head,
+            signer,
+        })
+    }
+
+    /// The backing file path.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The id of the signer in use (`"none"` for [`NoSigner`]).
+    #[must_use]
+    pub fn signer_id(&self) -> &str {
+        self.signer.id()
+    }
+}
+
+fn load_entries(path: &Path) -> Result<Vec<JournalEntry>, EmulationError> {
+    let file = File::open(path)
+        .map_err(|e| EmulationError::Journal(format!("cannot open {}: {e}", path.display())))?;
+    let reader = BufReader::new(file);
+    let mut entries = Vec::new();
+    for (lineno, line) in reader.lines().enumerate() {
+        let line =
+            line.map_err(|e| EmulationError::Journal(format!("read error at line {lineno}: {e}")))?;
+        if line.trim().is_empty() {
+            continue;
         }
-        if prev != self.head {
-            return Err(EmulationError::Journal(
-                "head hash does not match the last entry".into(),
-            ));
-        }
-        Ok(())
+        let entry: JournalEntry = serde_json::from_str(&line).map_err(|e| {
+            EmulationError::Journal(format!("malformed entry at line {lineno}: {e}"))
+        })?;
+        entries.push(entry);
+    }
+    Ok(entries)
+}
+
+impl Journal for FileJournal {
+    fn append(
+        &mut self,
+        record: JournalRecord,
+        at_ms: u64,
+    ) -> Result<JournalEntry, EmulationError> {
+        let seq = self.entries.len() as u64;
+        let entry = build_entry(seq, at_ms, &self.head, record, &*self.signer)?;
+        let line = serde_json::to_string(&entry)
+            .map_err(|e| EmulationError::Journal(format!("cannot serialize entry: {e}")))?;
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+            .map_err(|e| {
+                EmulationError::Journal(format!("cannot open {}: {e}", self.path.display()))
+            })?;
+        writeln!(file, "{line}")
+            .map_err(|e| EmulationError::Journal(format!("cannot write entry: {e}")))?;
+        file.sync_all()
+            .map_err(|e| EmulationError::Journal(format!("cannot flush entry: {e}")))?;
+        self.head = entry.entry_hash.clone();
+        self.entries.push(entry.clone());
+        Ok(entry)
+    }
+
+    fn entries(&self) -> &[JournalEntry] {
+        &self.entries
+    }
+
+    fn head_hash(&self) -> &str {
+        &self.head
+    }
+
+    fn verify(&self) -> Result<(), EmulationError> {
+        verify_chain(&self.entries, &self.head, &*self.signer)
     }
 }
 
@@ -390,5 +542,98 @@ mod tests {
             signer: Box::new(HmacSigner::new("k1", b"other".to_vec())),
         };
         assert!(wrong.verify().is_err());
+    }
+
+    // --- FileJournal ---
+
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    /// A temp path that deletes itself on drop.
+    struct TempPath(PathBuf);
+    impl TempPath {
+        fn new(tag: &str) -> Self {
+            static N: AtomicU64 = AtomicU64::new(0);
+            let n = N.fetch_add(1, Ordering::SeqCst);
+            let name = format!("adh-emu-{}-{tag}-{n}.jsonl", std::process::id());
+            Self(std::env::temp_dir().join(name))
+        }
+    }
+    impl Drop for TempPath {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    #[test]
+    fn file_journal_persists_and_reopens() {
+        let tp = TempPath::new("persist");
+        {
+            let mut j = FileJournal::open(&tp.0).unwrap();
+            j.append(record(RecordKind::Admitted), 10).unwrap();
+            j.append(record(RecordKind::Started), 11).unwrap();
+            j.append(
+                record(RecordKind::Finished {
+                    status: OutcomeStatus::Completed,
+                    detail: "ok".into(),
+                }),
+                12,
+            )
+            .unwrap();
+            j.verify().unwrap();
+        }
+        // Reopen a fresh handle: entries load from disk and the chain verifies.
+        let reopened = FileJournal::open(&tp.0).unwrap();
+        assert_eq!(reopened.entries().len(), 3);
+        reopened.verify().unwrap();
+        assert_eq!(reopened.head_hash(), reopened.entries()[2].entry_hash);
+    }
+
+    #[test]
+    fn file_journal_rejects_on_disk_tamper_at_open() {
+        let tp = TempPath::new("tamper");
+        {
+            let mut j = FileJournal::open(&tp.0).unwrap();
+            j.append(record(RecordKind::Admitted), 10).unwrap();
+            j.append(record(RecordKind::Stopped), 11).unwrap();
+        }
+        // Edit the persisted content of the first entry without re-hashing.
+        let raw = std::fs::read_to_string(&tp.0).unwrap();
+        let tampered = raw.replacen("kerberoast", "dcsync", 1);
+        assert_ne!(raw, tampered, "test setup: expected a replacement");
+        std::fs::write(&tp.0, tampered).unwrap();
+        // Fail-closed: opening a tampered log errors rather than loading it.
+        assert!(matches!(
+            FileJournal::open(&tp.0),
+            Err(EmulationError::Journal(_))
+        ));
+    }
+
+    #[cfg(feature = "hmac-seal")]
+    #[test]
+    fn file_journal_sealed_log_fails_under_wrong_key() {
+        let tp = TempPath::new("sealed");
+        {
+            let mut j = FileJournal::open_with_signer(
+                &tp.0,
+                Box::new(HmacSigner::new("k1", b"secret".to_vec())),
+            )
+            .unwrap();
+            j.append(record(RecordKind::Admitted), 10).unwrap();
+            j.verify().unwrap();
+        }
+        // Right key reopens cleanly.
+        assert!(FileJournal::open_with_signer(
+            &tp.0,
+            Box::new(HmacSigner::new("k1", b"secret".to_vec()))
+        )
+        .is_ok());
+        // Wrong key is rejected at open.
+        assert!(matches!(
+            FileJournal::open_with_signer(
+                &tp.0,
+                Box::new(HmacSigner::new("k1", b"other".to_vec()))
+            ),
+            Err(EmulationError::Journal(_))
+        ));
     }
 }

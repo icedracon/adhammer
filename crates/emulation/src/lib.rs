@@ -70,7 +70,7 @@ pub mod technique;
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use error::{Denial, DenyReason, EmulationError};
 pub use harness::{Admission, Gated, Harness, RunTicket, StopSwitch};
-pub use journal::{InMemoryJournal, Journal, JournalEntry, RecordKind};
+pub use journal::{FileJournal, InMemoryJournal, Journal, JournalEntry, RecordKind};
 pub use model::{
     CorrelationId, DetectionEvent, Elevation, OutcomeStatus, Principal, RunId, RunOutcome,
     RunRequest,
