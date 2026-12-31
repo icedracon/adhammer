@@ -125,6 +125,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "adhammer-emulation"
+version = "1.8.0"
+dependencies = [
+ "adhammer-core",
+ "hex",
+ "hmac 0.12.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "adhammer-graph"
 version = "1.8.0"
 dependencies = [

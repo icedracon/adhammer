@@ -1,0 +1,37 @@
+[package]
+name = "adhammer-emulation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "ADhammer emulation safety harness — fail-closed gating and a tamper-evident, append-only run journal around authorized, lab-only attack emulation."
+keywords = ["active-directory", "security", "emulation", "audit-log", "safety"]
+categories = ["authentication"]
+repository.workspace = true
+readme = "README.md"
+
+# EXPERIMENTAL / off by default. No shipping crate depends on this; it is built
+# and tested in CI but wired into nothing. The real attack execution lives in a
+# separate (Enterprise) layer — this crate only decides whether a run may proceed
+# and records what happened. See README.md and docs/VALIDATION.md tiers.
+
+[dependencies]
+adhammer-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+# Optional HMAC seal over each journal entry's chain hash. Off by default: the
+# SHA-256 hash chain already makes the journal tamper-evident; the HMAC seal adds
+# tamper-*resistance* against an attacker who can rewrite the file but not the key.
+hmac = { workspace = true, optional = true }
+
+[features]
+default = []
+# Enables HmacSigner (keyed seal over each entry).
+hmac-seal = ["dep:hmac"]
+
+[dev-dependencies]
+serde_json = { workspace = true }

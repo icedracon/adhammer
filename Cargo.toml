@@ -12,6 +12,7 @@ members = [
     "crates/bloodhound",
     "crates/secrets",
     "crates/sdk",
+    "crates/emulation",
     "cli",
 ]
 # cargo-fuzz targets are their own workspace (nightly + libFuzzer; run on Kali/Linux).
