@@ -33,4 +33,4 @@ rust_xlsxwriter = { version = "0.90", default-features = false, features = ["zli
 [dev-dependencies]
 adhammer-checks = { workspace = true }
 # Reads the XLSX output back in `tests/evidence_formats.rs`; already in the tree via rust_xlsxwriter.
-zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
