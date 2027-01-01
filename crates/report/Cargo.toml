@@ -24,7 +24,7 @@ sha2 = "0.10"
 # 1.6.1 T6: XLSX output for audit/compliance workflows that want findings + attack
 # paths as a spreadsheet. rust_xlsxwriter is pure Rust (no Python/pandas, no C
 # openpyxl runtime) and writes the native OOXML format directly.
-rust_xlsxwriter = { version = "0.90", default-features = false, features = ["zlib"] }
+rust_xlsxwriter = { version = "0.107", default-features = false, features = ["zlib"] }
 
 # 1.4.7 WS-CTRLMAP: dev-only reach into the checks registry so the CI gate test in
 # `check_meta::ws_ctrlmap_tests` can assert every registered check id has a `CheckMeta`
